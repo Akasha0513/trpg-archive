@@ -103,34 +103,7 @@ function stripTags(html: string): string {
 }
 
 function extractDiceCard(html: string): ParsedDiceCard | null {
-  // 1. Roll20 rollresult
-  if (html.includes("rolled") && html.includes("formula")) {
-    const totalMatch = /<div[^>]*class="[^"]*\brolled\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(
-      html
-    );
-    const formulaMatch =
-      /<div[^>]*class="[^"]*\bformula\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(html);
-    if (totalMatch && formulaMatch) {
-      const total = stripTags(totalMatch[1]);
-      const formula = stripTags(formulaMatch[1])
-        .replace(/^rolling\s+/i, "")
-        .replace(/([+-])/g, " $1 ")
-        .replace(/\s+/g, " ")
-        .trim();
-      const dice: ParsedDiceCard["dice"] = [];
-      const dieRe = /<div[^>]*class="[^"]*\bdidroll\b[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
-      let m: RegExpExecArray | null;
-      while ((m = dieRe.exec(html))) {
-        const val = stripTags(m[1]);
-        if (val) dice.push({ value: val });
-      }
-      if (total) {
-        return { flavor: null, total, formula, dice, banner: null };
-      }
-    }
-  }
-
-  // 2. Foundry VTT dice-roll (single roll card)
+  // Foundry VTT dice-roll (single roll card) — Roll20 keeps its native roll layout
   const diceRollCount = (html.match(/class="[^"]*\bdice-total\b/gi) || []).length;
   if (diceRollCount === 1) {
     const totalMatch =
