@@ -150,22 +150,28 @@ function extractDiceCard(html: string): ParsedDiceCard | null {
         if (v) partFormulas.push(v);
       }
 
-      // Build clean formula string
+      // Build clean formula string (matching <li> with or without class attr)
       let formula = "";
       const listMatch =
         /<ol[^>]*class="[^"]*\bformula-list\b[^"]*"[^>]*>([\s\S]*?)<\/ol>/i.exec(html);
       if (listMatch) {
         const tokens: string[] = [];
         let dieIdx = 0;
-        const liRe = /<li[^>]*class="([^"]*)"[^>]*>([\s\S]*?)<\/li>/gi;
+        let inDieRun = false;
+        const liRe = /<li([^>]*)>([\s\S]*?)<\/li>/gi;
         let lm: RegExpExecArray | null;
         while ((lm = liRe.exec(listMatch[1]))) {
-          const cls = lm[1];
+          const attrs = lm[1] || "";
+          const isDie = /class="[^"]*\bdie\b/i.test(attrs);
           const txt = stripTags(lm[2]);
-          if (cls.includes("die") && partFormulas[dieIdx]) {
-            tokens.push(partFormulas[dieIdx++]);
-          } else if (txt) {
-            tokens.push(txt);
+          if (isDie) {
+            if (!inDieRun) {
+              tokens.push(partFormulas[dieIdx++] || txt);
+              inDieRun = true;
+            }
+          } else {
+            inDieRun = false;
+            if (txt) tokens.push(txt);
           }
         }
         formula = tokens.join(" ");
