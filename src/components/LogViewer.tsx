@@ -640,6 +640,13 @@ export function LogViewer({
     return () => window.clearInterval(timer);
   }, []);
 
+  // Automatically fade out jump highlight after 2.5s so it never stays stuck
+  useEffect(() => {
+    if (activeHighlight === null) return;
+    const t = window.setTimeout(() => setActiveHighlight(null), 2500);
+    return () => window.clearTimeout(t);
+  }, [activeHighlight]);
+
   useEffect(() => {
     if (highlightSeq !== null) {
       const el = document.getElementById(`msg-seq-${highlightSeq}`);
