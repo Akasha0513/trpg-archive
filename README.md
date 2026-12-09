@@ -71,14 +71,13 @@ npm run dev
 
 ---
 
-## 4. GitHub Push 자동 배포 (GHCR + Watchtower)
+## 4. GitHub Push 배포 (GHCR + 작업 스케줄러)
 
-코드를 수정하고 `git push`만 하면 GitHub Actions가 Docker 이미지를 빌드하고, 시놀로지 NAS가 자동으로 최신 버전을 받아 재시작하도록 구성할 수 있습니다.
+코드를 수정하고 `git push`하면 GitHub Actions가 Docker 이미지를 자동 빌드합니다. 시놀로지 NAS에서는 빌드 없이 최신 이미지만 받아서 교체하면 됩니다.
 
-1. GitHub에 새 레포지토리(예: `trpg-archive`)를 만들고 푸시:
+1. GitHub에 푸시:
    ```bash
-   git remote add origin https://github.com/<본인아이디>/trpg-archive.git
-   git push -u origin main
+   git push origin main
    ```
 2. GitHub 저장소 상단 **Actions** 탭에서 `Build & Push Docker Image (GHCR)` 완료 확인.
    - *(저장소가 Private인 경우, 우측 **Packages > trpg-archive > Package settings**에서 공개(Public)로 바꾸거나 NAS에서 `docker login ghcr.io`를 1회 실행하세요.)*
@@ -86,9 +85,10 @@ npm run dev
    ```env
    GHCR_IMAGE="ghcr.io/<본인아이디소문자>/trpg-archive:latest"
    ```
-4. NAS에 `docker-compose.ghcr.yml`을 올린 뒤 작업 스케줄러(또는 SSH)에서 **1회만** 실행:
+4. NAS에 `docker-compose.ghcr.yml`을 올린 뒤, 업데이트할 때마다 DSM 작업 스케줄러(`root`)에서 아래 스크립트 실행:
    ```bash
    cd /volume1/docker/trpg-archive
+   docker-compose -f docker-compose.ghcr.yml pull
    docker-compose -f docker-compose.ghcr.yml up -d
+   docker image prune -f
    ```
-   - `WATCHTOWER_LABEL_ENABLE=true` 설정으로 `trpg-archive` 컨테이너만 5분 주기로 감시하며, Foundry VTT나 Cloudflared 등 다른 컨테이너는 건드리지 않습니다.
