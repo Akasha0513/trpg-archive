@@ -35,6 +35,7 @@ export interface CampaignRecord {
   slug: string;
   title: string;
   system: string | null;
+  period: string | null;
   description: string | null;
   coverImage: string | null;
   tags: string[];

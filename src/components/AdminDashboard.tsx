@@ -183,6 +183,7 @@ export function AdminDashboard({
   const [editingCampaignId, setEditingCampaignId] = useState<string | null>(null);
   const [cmpTitle, setCmpTitle] = useState("");
   const [cmpSystem, setCmpSystem] = useState("");
+  const [cmpPeriod, setCmpPeriod] = useState("");
   const [cmpDesc, setCmpDesc] = useState("");
   const [cmpCover, setCmpCover] = useState("");
   const [cmpTags, setCmpTags] = useState("");
@@ -194,6 +195,7 @@ export function AdminDashboard({
     setEditingCampaignId(c.id);
     setCmpTitle(c.title);
     setCmpSystem(c.system || "");
+    setCmpPeriod(c.period || "");
     setCmpDesc(c.description || "");
     setCmpCover(c.coverImage || "");
     setCmpTags(c.tags.join(", "));
@@ -205,6 +207,7 @@ export function AdminDashboard({
     setEditingCampaignId(null);
     setCmpTitle("");
     setCmpSystem("");
+    setCmpPeriod("");
     setCmpDesc("");
     setCmpCover("");
     setCmpTags("");
@@ -220,6 +223,7 @@ export function AdminDashboard({
       const payload = {
         title: cmpTitle.trim(),
         system: cmpSystem.trim() || null,
+        period: cmpPeriod.trim() || null,
         description: cmpDesc.trim() || null,
         coverImage: cmpCover.trim() || null,
         tags: cmpTags
@@ -846,6 +850,19 @@ export function AdminDashboard({
 
             <div>
               <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                진행 시기
+              </label>
+              <input
+                type="text"
+                value={cmpPeriod}
+                onChange={(e) => setCmpPeriod(e.target.value)}
+                placeholder="예: 2026-10-08, 2024~2025, 2025 상반기~2025 하반기"
+                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                 설명
               </label>
               <textarea
@@ -1368,13 +1385,13 @@ export function AdminDashboard({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-zinc-500 mb-1">
-                            플레이 일자
+                            진행 시기 / 일자
                           </label>
                           <input
                             type="text"
                             value={epPlayedAt}
                             onChange={(e) => setEpPlayedAt(e.target.value)}
-                            placeholder="예: 2026-10-08"
+                            placeholder="예: 2026-10-08, 2025 상반기, 2024~2025"
                             className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
                           />
                         </div>

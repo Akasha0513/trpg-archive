@@ -45,6 +45,7 @@ export async function PATCH(
     title?: string;
     slug?: string;
     system?: string | null;
+    period?: string | null;
     description?: string | null;
     coverImage?: string | null;
     tags?: string[];
@@ -63,6 +64,7 @@ export async function PATCH(
     title: body.title,
     slug: body.slug,
     system: body.system,
+    period: body.period,
     description: body.description,
     coverImage,
     tags: Array.isArray(body.tags)

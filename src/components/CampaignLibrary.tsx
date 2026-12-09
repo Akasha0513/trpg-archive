@@ -1,6 +1,6 @@
 "use client";
 
-import { BookMarked, Layers, MessageSquare, Search, Shield, Tag } from "lucide-react";
+import { BookMarked, Calendar, Layers, MessageSquare, Search, Shield, Tag } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { AuthUser, CampaignRecord } from "@/lib/types";
@@ -254,9 +254,17 @@ export function CampaignLibrary({
 
                 {/* Body */}
                 <div className="flex flex-1 flex-col justify-between p-4">
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 min-h-[2.5rem]">
-                    {campaign.description || "설명이 등록되지 않은 캠페인입니다."}
-                  </p>
+                  <div className="space-y-2">
+                    {campaign.period && (
+                      <div className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                        <Calendar className="h-3.5 w-3.5 shrink-0" />
+                        <span>{campaign.period}</span>
+                      </div>
+                    )}
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400 whitespace-pre-line line-clamp-4 min-h-[2.5rem]">
+                      {campaign.description || "설명이 등록되지 않은 캠페인입니다."}
+                    </p>
+                  </div>
 
                   <div className="mt-4 space-y-3">
                     {campaign.tags.length > 0 && (

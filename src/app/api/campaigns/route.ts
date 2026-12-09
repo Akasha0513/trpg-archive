@@ -27,6 +27,7 @@ export async function POST(request: Request) {
     title?: string;
     slug?: string;
     system?: string;
+    period?: string;
     description?: string;
     coverImage?: string;
     tags?: string[];
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
     title: body.title,
     slug: body.slug,
     system: body.system,
+    period: body.period,
     description: body.description,
     coverImage,
     tags: Array.isArray(body.tags) ? body.tags.map((t) => String(t).trim()).filter(Boolean) : [],

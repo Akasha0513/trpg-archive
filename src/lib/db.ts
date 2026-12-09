@@ -130,6 +130,14 @@ function initSchema(db: DatabaseSync): void {
       VALUES (new.id, new.content_text, new.speaker);
     END;
   `);
+
+  // Safe incremental schema migrations for existing SQLite databases
+  const campaignCols = db
+    .prepare("PRAGMA table_info(campaigns)")
+    .all() as { name: string }[];
+  if (!campaignCols.some((c) => c.name === "period")) {
+    db.exec("ALTER TABLE campaigns ADD COLUMN period TEXT");
+  }
 }
 
 export function getDb(): DatabaseSync {
