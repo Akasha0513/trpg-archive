@@ -430,6 +430,7 @@ export function AdminDashboard({
     { title: string; startSeq: number; endSeq: number }[]
   >([]);
   const [deleteOriginalOnSplit, setDeleteOriginalOnSplit] = useState<boolean>(false);
+  const [autoFixDividers, setAutoFixDividers] = useState<boolean>(true);
   const [splitting, setSplitting] = useState(false);
   const [splitSearchQ, setSplitSearchQ] = useState("");
   const [splitSearchHits, setSplitSearchHits] = useState<
@@ -694,6 +695,7 @@ export function AdminDashboard({
           body: JSON.stringify({
             segments: splitSegments,
             deleteOriginal: deleteOriginalOnSplit,
+            autoFixDividers,
           }),
         }
       );
@@ -1739,17 +1741,29 @@ export function AdminDashboard({
                           <Plus className="h-3.5 w-3.5" /> 구간 추가
                         </button>
 
-                        <label className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={deleteOriginalOnSplit}
-                            onChange={(e) =>
-                              setDeleteOriginalOnSplit(e.target.checked)
-                            }
-                            className="h-4 w-4 rounded"
-                          />
-                          분할 후 원본 통합 에피소드 삭제
-                        </label>
+                        <div className="flex flex-wrap items-center gap-4">
+                          <label className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={autoFixDividers}
+                              onChange={(e) => setAutoFixDividers(e.target.checked)}
+                              className="h-4 w-4 rounded"
+                            />
+                            구분선(─────) 최상단·최하단 자동 보정
+                          </label>
+
+                          <label className="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={deleteOriginalOnSplit}
+                              onChange={(e) =>
+                                setDeleteOriginalOnSplit(e.target.checked)
+                              }
+                              className="h-4 w-4 rounded"
+                            />
+                            분할 후 원본 통합 에피소드 삭제
+                          </label>
+                        </div>
                       </div>
 
                       <button

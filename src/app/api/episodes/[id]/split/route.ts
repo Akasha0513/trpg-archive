@@ -15,6 +15,7 @@ export async function POST(
   const body = (await request.json()) as {
     segments?: { title: string; startSeq: number; endSeq: number }[];
     deleteOriginal?: boolean;
+    autoFixDividers?: boolean;
   };
 
   if (!Array.isArray(body.segments) || body.segments.length < 2) {
@@ -29,6 +30,7 @@ export async function POST(
       episodeId: id,
       segments: body.segments,
       deleteOriginal: Boolean(body.deleteOriginal),
+      autoFixDividers: body.autoFixDividers !== false,
     });
     return NextResponse.json({ episodes }, { status: 201 });
   } catch (err) {

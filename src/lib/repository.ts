@@ -905,10 +905,17 @@ export function updateSpeakerAppearance(input: {
   return { updatedMessages, affectedEpisodes: targetEpisodeIds.length };
 }
 
+function isDividerMessage(msg: RawMessageRow | undefined): boolean {
+  if (!msg) return false;
+  const t = msg.content_text.trim();
+  return t.length >= 3 && /^[─━—\-=~*·•═_]+$/.test(t);
+}
+
 export function splitEpisodeIntoParts(input: {
   episodeId: string;
   segments: { title: string; startSeq: number; endSeq: number }[];
   deleteOriginal?: boolean;
+  autoFixDividers?: boolean;
 }): EpisodeRecord[] {
   const db = getDb();
   const source = getEpisodeById(input.episodeId);
@@ -924,15 +931,65 @@ export function splitEpisodeIntoParts(input: {
     throw new Error("분할할 메시지가 없습니다.");
   }
 
+  const autoFixDividers = input.autoFixDividers !== false;
+  const bySeq = new Map<number, RawMessageRow>();
+  for (const m of allMessages) bySeq.set(m.seq, m);
+
+  // Clone segments so we can cleanly adjust multi-divider boundaries (e.g. Title Call blocks)
+  const adjustedSegments = input.segments.map((s) => ({ ...s }));
+  if (autoFixDividers) {
+    for (let i = 1; i < adjustedSegments.length; i++) {
+      const seg = adjustedSegments[i];
+      const prevSeg = adjustedSegments[i - 1];
+      // If startSeq is right after 2+ consecutive dividers (e.g. Title Call + 3 dividers before Day 1),
+      // shift the last divider to open the new episode while previous episode keeps its closing dividers.
+      if (
+        !isDividerMessage(bySeq.get(seg.startSeq)) &&
+        isDividerMessage(bySeq.get(seg.startSeq - 1)) &&
+        isDividerMessage(bySeq.get(seg.startSeq - 2))
+      ) {
+        const shiftedStart = seg.startSeq - 1;
+        if (prevSeg.endSeq >= shiftedStart) {
+          prevSeg.endSeq = shiftedStart - 1;
+        }
+        seg.startSeq = shiftedStart;
+      }
+    }
+  }
+
   const created: EpisodeRecord[] = [];
   const baseOrder = source.episodeOrder;
 
-  for (let i = 0; i < input.segments.length; i++) {
-    const seg = input.segments[i];
+  for (let i = 0; i < adjustedSegments.length; i++) {
+    const seg = adjustedSegments[i];
     const slice = allMessages.filter(
       (m) => m.seq >= seg.startSeq && m.seq <= seg.endSeq
     );
     if (slice.length === 0) continue;
+
+    if (autoFixDividers) {
+      // If episode starts with a framed desc header (e.g. "2일차 낮 개시" followed by "─────")
+      // without a leading divider, prepend a copy of that divider so top & bottom are cleanly framed.
+      if (
+        slice.length >= 2 &&
+        !isDividerMessage(slice[0]) &&
+        slice[0].msg_type === "desc" &&
+        isDividerMessage(slice[1])
+      ) {
+        slice.unshift({ ...slice[1] });
+      }
+
+      // If episode ends with a framed desc footer (e.g. "─────" followed by "Interlude, Out.")
+      // without a trailing divider, append a copy of that divider.
+      if (
+        slice.length >= 2 &&
+        !isDividerMessage(slice[slice.length - 1]) &&
+        slice[slice.length - 1].msg_type === "desc" &&
+        isDividerMessage(slice[slice.length - 2])
+      ) {
+        slice.push({ ...slice[slice.length - 2] });
+      }
+    }
 
     const reindexed: ParsedMessage[] = slice.map((m, idx) => ({
       seq: idx,
