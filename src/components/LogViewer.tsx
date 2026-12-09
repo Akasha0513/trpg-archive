@@ -103,7 +103,34 @@ function stripTags(html: string): string {
 }
 
 function extractDiceCard(html: string): ParsedDiceCard | null {
-  // Foundry VTT dice-roll (single roll card) — Roll20 keeps its native roll layout
+  // 1. Roll20 rollresult
+  if (html.includes("rolled") && html.includes("formula")) {
+    const totalMatch = /<div[^>]*class="[^"]*\brolled\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(
+      html
+    );
+    const formulaMatch =
+      /<div[^>]*class="[^"]*\bformula\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(html);
+    if (totalMatch && formulaMatch) {
+      const total = stripTags(totalMatch[1]);
+      const formula = stripTags(formulaMatch[1])
+        .replace(/^rolling\s+/i, "")
+        .replace(/([+-])/g, " $1 ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const dice: ParsedDiceCard["dice"] = [];
+      const dieRe = /<div[^>]*class="[^"]*\bdidroll\b[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
+      let m: RegExpExecArray | null;
+      while ((m = dieRe.exec(html))) {
+        const val = stripTags(m[1]);
+        if (val) dice.push({ value: val });
+      }
+      if (total) {
+        return { flavor: null, total, formula, dice, banner: null };
+      }
+    }
+  }
+
+  // 2. Foundry VTT dice-roll (single roll card)
   const diceRollCount = (html.match(/class="[^"]*\bdice-total\b/gi) || []).length;
   if (diceRollCount === 1) {
     const totalMatch =
@@ -1136,13 +1163,10 @@ export function LogViewer({
                       <div
                         key={msg.id}
                         id={`msg-seq-${msg.seq}`}
-                        className={`group grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] sm:grid-cols-[4rem_7.5rem_minmax(0,1fr)] gap-x-3 items-baseline ${
+                        className={`group grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] gap-x-3 items-baseline ${
                           sameSpeaker ? "pt-1" : compact ? "pt-2" : "pt-3"
                         } ${highlightRing}`}
                       >
-                        <span className="hidden sm:block font-mono text-[11px] text-zinc-400 dark:text-zinc-500 truncate">
-                          {!sameSpeaker ? msg.timestamp || "" : ""}
-                        </span>
                         <span
                           className="text-xs font-bold truncate"
                           style={{ color: accentColor }}
@@ -1217,11 +1241,6 @@ export function LogViewer({
                             <span className="text-xs text-zinc-400 dark:text-zinc-500">
                               {msg.userName}
                             </span>
-                          )}
-                          {msg.timestamp && (
-                            <time className="text-[11px] text-zinc-400 dark:text-zinc-500 font-mono">
-                              {msg.timestamp}
-                            </time>
                           )}
                           {msg.channel && msg.channel !== "main" && (
                             <span className="rounded bg-stone-200/80 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400">
