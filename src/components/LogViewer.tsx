@@ -3,9 +3,8 @@
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Bookmark,
-  ChevronLeft,
-  ChevronRight,
   Dices,
   EyeOff,
   Filter,
@@ -34,7 +33,7 @@ interface LogViewerProps {
   initialMessages: MessageRecord[];
   initialTotal: number;
   initialOffset: number;
-  pageSize: number;
+  chunkSize: number;
   highlightSeq: number | null;
   prevEpisode: { slug: string; title: string } | null;
   nextEpisode: { slug: string; title: string } | null;
@@ -104,7 +103,7 @@ export function LogViewer({
   initialMessages,
   initialTotal,
   initialOffset,
-  pageSize,
+  chunkSize,
   highlightSeq,
   prevEpisode,
   nextEpisode,
@@ -112,8 +111,14 @@ export function LogViewer({
 }: LogViewerProps) {
   const [messages, setMessages] = useState<MessageRecord[]>(initialMessages);
   const [total, setTotal] = useState<number>(initialTotal);
-  const [offset, setOffset] = useState<number>(initialOffset);
-  const [loading, setLoading] = useState(false);
+  const [startOffset, setStartOffset] = useState<number>(initialOffset);
+  const [endOffset, setEndOffset] = useState<number>(
+    initialOffset + initialMessages.length
+  );
+
+  const [loadingReset, setLoadingReset] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingPrev, setLoadingPrev] = useState(false);
 
   const [channel, setChannel] = useState<string>("all");
   const [speaker, setSpeaker] = useState<string>("all");
@@ -129,15 +134,49 @@ export function LogViewer({
     episode.bookmarks.length > 0 ? "bookmarks" : "speakers"
   );
   const [activeHighlight, setActiveHighlight] = useState<number | null>(highlightSeq);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const topRef = useRef<HTMLDivElement>(null);
+  const bottomSentinelRef = useRef<HTMLDivElement>(null);
+  const loadingMoreRef = useRef(false);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.floor(offset / pageSize) + 1;
+  const hasMoreBottom = endOffset < total;
+  const hasMoreTop = startOffset > 0;
 
-  const fetchPage = useCallback(
+  const buildQueryParams = useCallback(
+    (opts: {
+      offset: number;
+      limit: number;
+      ch?: string;
+      sp?: string;
+      mt?: string;
+      hw?: boolean;
+      q?: string;
+    }) => {
+      const ch = opts.ch ?? channel;
+      const sp = opts.sp ?? speaker;
+      const mt = opts.mt ?? msgType;
+      const hw = opts.hw ?? hideWhispers;
+      const q = opts.q ?? activeQuery;
+
+      const params = new URLSearchParams({
+        offset: String(opts.offset),
+        limit: String(opts.limit),
+      });
+      if (ch !== "all") params.set("channel", ch);
+      if (sp !== "all") params.set("speaker", sp);
+      if (mt !== "all") params.set("msgType", mt);
+      if (hw) params.set("hideWhispers", "true");
+      if (q.trim()) params.set("q", q.trim());
+      return params;
+    },
+    [channel, speaker, msgType, hideWhispers, activeQuery]
+  );
+
+  // Replace entire stream (filter change or bookmark jump)
+  const loadRange = useCallback(
     async (opts: {
-      nextOffset: number;
+      offset: number;
       nextChannel?: string;
       nextSpeaker?: string;
       nextMsgType?: string;
@@ -146,24 +185,17 @@ export function LogViewer({
       scrollTop?: boolean;
       jumpSeq?: number | null;
     }) => {
-      setLoading(true);
+      setLoadingReset(true);
       try {
-        const ch = opts.nextChannel ?? channel;
-        const sp = opts.nextSpeaker ?? speaker;
-        const mt = opts.nextMsgType ?? msgType;
-        const hw = opts.nextHideWhispers ?? hideWhispers;
-        const q = opts.nextQuery ?? activeQuery;
-
-        const params = new URLSearchParams({
-          offset: String(opts.nextOffset),
-          limit: String(pageSize),
+        const params = buildQueryParams({
+          offset: opts.offset,
+          limit: chunkSize,
+          ch: opts.nextChannel,
+          sp: opts.nextSpeaker,
+          mt: opts.nextMsgType,
+          hw: opts.nextHideWhispers,
+          q: opts.nextQuery,
         });
-        if (ch !== "all") params.set("channel", ch);
-        if (sp !== "all") params.set("speaker", sp);
-        if (mt !== "all") params.set("msgType", mt);
-        if (hw) params.set("hideWhispers", "true");
-        if (q.trim()) params.set("q", q.trim());
-
         const res = await fetch(
           `/api/episodes/${encodeURIComponent(episode.id)}/messages?${params.toString()}`
         );
@@ -174,7 +206,8 @@ export function LogViewer({
         };
         setMessages(data.messages);
         setTotal(data.total);
-        setOffset(opts.nextOffset);
+        setStartOffset(opts.offset);
+        setEndOffset(opts.offset + data.messages.length);
 
         if (opts.jumpSeq !== undefined && opts.jumpSeq !== null) {
           setActiveHighlight(opts.jumpSeq);
@@ -186,11 +219,109 @@ export function LogViewer({
           topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       } finally {
-        setLoading(false);
+        setLoadingReset(false);
       }
     },
-    [channel, speaker, msgType, hideWhispers, activeQuery, pageSize, episode.id]
+    [buildQueryParams, chunkSize, episode.id]
   );
+
+  // Append next chunk automatically on scroll
+  const loadMoreBottom = useCallback(async () => {
+    if (loadingMoreRef.current || loadingReset || endOffset >= total) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const params = buildQueryParams({
+        offset: endOffset,
+        limit: chunkSize,
+      });
+      const res = await fetch(
+        `/api/episodes/${encodeURIComponent(episode.id)}/messages?${params.toString()}`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        total: number;
+        messages: MessageRecord[];
+      };
+      if (data.messages.length > 0) {
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          const fresh = data.messages.filter((m) => !seen.has(m.id));
+          return [...prev, ...fresh];
+        });
+        setEndOffset((prev) => prev + data.messages.length);
+      } else {
+        setEndOffset(data.total);
+      }
+      setTotal(data.total);
+    } finally {
+      setLoadingMore(false);
+      loadingMoreRef.current = false;
+    }
+  }, [buildQueryParams, chunkSize, endOffset, episode.id, loadingReset, total]);
+
+  // Prepend earlier chunk when jumped to middle via bookmark/search
+  const loadMoreTop = useCallback(async () => {
+    if (loadingPrev || loadingReset || startOffset <= 0) return;
+    setLoadingPrev(true);
+    const prevScrollHeight = document.documentElement.scrollHeight;
+    try {
+      const nextStart = Math.max(0, startOffset - chunkSize);
+      const count = startOffset - nextStart;
+      const params = buildQueryParams({
+        offset: nextStart,
+        limit: count,
+      });
+      const res = await fetch(
+        `/api/episodes/${encodeURIComponent(episode.id)}/messages?${params.toString()}`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        total: number;
+        messages: MessageRecord[];
+      };
+      if (data.messages.length > 0) {
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          const fresh = data.messages.filter((m) => !seen.has(m.id));
+          return [...fresh, ...prev];
+        });
+        setStartOffset(nextStart);
+        // Preserve visual scroll position after prepending
+        requestAnimationFrame(() => {
+          const delta = document.documentElement.scrollHeight - prevScrollHeight;
+          if (delta > 0) window.scrollBy(0, delta);
+        });
+      }
+    } finally {
+      setLoadingPrev(false);
+    }
+  }, [buildQueryParams, chunkSize, episode.id, loadingPrev, loadingReset, startOffset]);
+
+  // IntersectionObserver for seamless infinite scroll
+  useEffect(() => {
+    const sentinel = bottomSentinelRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMoreBottom();
+        }
+      },
+      { rootMargin: "900px 0px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loadMoreBottom]);
+
+  // Scroll-to-top floating button visibility
+  useEffect(() => {
+    function onScroll() {
+      setShowScrollTop(window.scrollY > 600);
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Scroll to highlighted seq on initial mount if provided
   useEffect(() => {
@@ -209,7 +340,7 @@ export function LogViewer({
     const q = searchInput.trim();
     setActiveQuery(q);
     setActiveHighlight(null);
-    fetchPage({ nextOffset: 0, nextQuery: q, scrollTop: true });
+    loadRange({ offset: 0, nextQuery: q, scrollTop: true });
   }
 
   function clearFilters() {
@@ -220,8 +351,8 @@ export function LogViewer({
     setSearchInput("");
     setActiveQuery("");
     setActiveHighlight(null);
-    fetchPage({
-      nextOffset: 0,
+    loadRange({
+      offset: 0,
       nextChannel: "all",
       nextSpeaker: "all",
       nextMsgType: "all",
@@ -232,8 +363,23 @@ export function LogViewer({
   }
 
   function jumpToBookmark(seq: number) {
-    const targetOffset = Math.floor(seq / pageSize) * pageSize;
-    // Reset filters so seq maps directly to offset
+    // If already loaded in current unfiltered stream, just scroll directly!
+    const isUnfiltered =
+      channel === "all" &&
+      speaker === "all" &&
+      msgType === "all" &&
+      !hideWhispers &&
+      !activeQuery;
+
+    if (isUnfiltered && seq >= startOffset && seq < endOffset) {
+      setActiveHighlight(seq);
+      setSidebarOpen(false);
+      const el = document.getElementById(`msg-seq-${seq}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    const targetStart = Math.max(0, seq - 20);
     setChannel("all");
     setSpeaker("all");
     setMsgType("all");
@@ -241,8 +387,8 @@ export function LogViewer({
     setSearchInput("");
     setActiveQuery("");
     setSidebarOpen(false);
-    fetchPage({
-      nextOffset: targetOffset,
+    loadRange({
+      offset: targetStart,
       nextChannel: "all",
       nextSpeaker: "all",
       nextMsgType: "all",
@@ -354,7 +500,7 @@ export function LogViewer({
                   setSearchInput("");
                   if (activeQuery) {
                     setActiveQuery("");
-                    fetchPage({ nextOffset: 0, nextQuery: "" });
+                    loadRange({ offset: 0, nextQuery: "" });
                   }
                 }}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
@@ -370,7 +516,7 @@ export function LogViewer({
               onChange={(e) => {
                 const v = e.target.value;
                 setSpeaker(v);
-                fetchPage({ nextOffset: 0, nextSpeaker: v, scrollTop: true });
+                loadRange({ offset: 0, nextSpeaker: v, scrollTop: true });
               }}
               aria-label="화자 필터"
               className="h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2.5 text-xs text-zinc-800 dark:text-zinc-200 max-w-[160px]"
@@ -390,7 +536,7 @@ export function LogViewer({
               onChange={(e) => {
                 const v = e.target.value;
                 setChannel(v);
-                fetchPage({ nextOffset: 0, nextChannel: v, scrollTop: true });
+                loadRange({ offset: 0, nextChannel: v, scrollTop: true });
               }}
               aria-label="채널 필터"
               className="h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2.5 text-xs text-zinc-800 dark:text-zinc-200"
@@ -411,7 +557,7 @@ export function LogViewer({
               onClick={() => {
                 const next = !hideWhispers;
                 setHideWhispers(next);
-                fetchPage({ nextOffset: 0, nextHideWhispers: next });
+                loadRange({ offset: 0, nextHideWhispers: next });
               }}
               title="귓속말 숨기기"
               className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors ${
@@ -429,7 +575,7 @@ export function LogViewer({
               onClick={() => {
                 const next = msgType === "roll" ? "all" : "roll";
                 setMsgType(next);
-                fetchPage({ nextOffset: 0, nextMsgType: next });
+                loadRange({ offset: 0, nextMsgType: next });
               }}
               title="주사위/판정만 보기"
               className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors ${
@@ -469,10 +615,10 @@ export function LogViewer({
           </div>
         </div>
 
-        {/* Status / Pagination Strip */}
+        {/* Status Strip */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800/80 pt-2 text-xs text-zinc-500 dark:text-zinc-400">
           <div className="flex items-center gap-2">
-            {loading ? (
+            {loadingReset ? (
               <span className="inline-flex items-center gap-1 text-indigo-500">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> 불러오는 중...
               </span>
@@ -480,7 +626,7 @@ export function LogViewer({
               <span>
                 {total === 0
                   ? "표시할 메시지 없음"
-                  : `${(offset + 1).toLocaleString()}–${Math.min(offset + messages.length, total).toLocaleString()} / 총 ${total.toLocaleString()}줄`}
+                  : `${(startOffset + 1).toLocaleString()}–${Math.min(endOffset, total).toLocaleString()} / 총 ${total.toLocaleString()}줄`}
               </span>
             )}
             {hasActiveFilter && (
@@ -494,45 +640,9 @@ export function LogViewer({
             )}
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={currentPage <= 1 || loading}
-                onClick={() =>
-                  fetchPage({ nextOffset: Math.max(0, offset - pageSize), scrollTop: true })
-                }
-                className="inline-flex h-7 items-center gap-0.5 rounded border border-zinc-200 dark:border-zinc-800 px-2 disabled:opacity-40 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" /> 이전
-              </button>
-              <select
-                value={currentPage}
-                onChange={(e) => {
-                  const p = Number(e.target.value);
-                  fetchPage({ nextOffset: (p - 1) * pageSize, scrollTop: true });
-                }}
-                aria-label="페이지 선택"
-                className="h-7 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-1.5 text-xs"
-              >
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <option key={p} value={p}>
-                    {p} / {totalPages} 페이지
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={currentPage >= totalPages || loading}
-                onClick={() =>
-                  fetchPage({ nextOffset: offset + pageSize, scrollTop: true })
-                }
-                className="inline-flex h-7 items-center gap-0.5 rounded border border-zinc-200 dark:border-zinc-800 px-2 disabled:opacity-40 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                다음 <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+          <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+            스크롤하면 다음 로그가 자동으로 이어집니다
+          </span>
         </div>
       </div>
 
@@ -602,7 +712,7 @@ export function LogViewer({
                         onClick={() => {
                           const next = active ? "all" : s.name;
                           setSpeaker(next);
-                          fetchPage({ nextOffset: 0, nextSpeaker: next, scrollTop: true });
+                          loadRange({ offset: 0, nextSpeaker: next, scrollTop: true });
                         }}
                         className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
                           active
@@ -638,6 +748,32 @@ export function LogViewer({
 
         {/* Log Stream */}
         <div className="flex-1 min-w-0 w-full rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#12151d] px-4 py-5 sm:px-7 sm:py-7 shadow-sm">
+          {/* Load earlier button when jumped to middle */}
+          {hasMoreTop && (
+            <div className="mb-5 flex justify-center gap-2">
+              <button
+                type="button"
+                disabled={loadingPrev}
+                onClick={loadMoreTop}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-4 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
+              >
+                {loadingPrev ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ArrowUp className="h-3.5 w-3.5" />
+                )}
+                이전 로그 더 불러오기 ({startOffset.toLocaleString()}줄 남음)
+              </button>
+              <button
+                type="button"
+                onClick={() => loadRange({ offset: 0, scrollTop: true })}
+                className="rounded-full border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              >
+                처음부터 보기
+              </button>
+            </div>
+          )}
+
           {messages.length === 0 ? (
             <div className="py-16 text-center text-sm text-zinc-500 dark:text-zinc-400">
               조건에 맞는 로그가 없습니다.
@@ -686,7 +822,7 @@ export function LogViewer({
                   );
                 }
 
-                // 3. Consecutive message grouping for general/emote/roll/whisper
+                // 3. Consecutive message grouping
                 const sameGroup =
                   prev !== null &&
                   prev.msgType === msg.msgType &&
@@ -786,34 +922,26 @@ export function LogViewer({
             </div>
           )}
 
-          {/* Bottom Pagination */}
-          {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 pt-5 text-xs">
-              <button
-                type="button"
-                disabled={currentPage <= 1 || loading}
-                onClick={() =>
-                  fetchPage({ nextOffset: Math.max(0, offset - pageSize), scrollTop: true })
-                }
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 font-medium disabled:opacity-40 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <ChevronLeft className="h-4 w-4" /> 이전 페이지
-              </button>
-              <span className="text-zinc-500 dark:text-zinc-400">
-                {currentPage} / {totalPages} 페이지
+          {/* Infinite scroll sentinel & status */}
+          <div ref={bottomSentinelRef} className="mt-6 flex justify-center py-4">
+            {loadingMore ? (
+              <span className="inline-flex items-center gap-2 text-xs text-indigo-500">
+                <Loader2 className="h-4 w-4 animate-spin" /> 다음 로그 불러오는 중...
               </span>
+            ) : hasMoreBottom ? (
               <button
                 type="button"
-                disabled={currentPage >= totalPages || loading}
-                onClick={() =>
-                  fetchPage({ nextOffset: offset + pageSize, scrollTop: true })
-                }
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 font-medium disabled:opacity-40 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                onClick={loadMoreBottom}
+                className="rounded-full border border-zinc-200 dark:border-zinc-800 px-4 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
-                다음 페이지 <ChevronRight className="h-4 w-4" />
+                더 불러오기 ({(total - endOffset).toLocaleString()}줄 남음)
               </button>
-            </div>
-          )}
+            ) : messages.length > 0 ? (
+              <span className="text-xs text-zinc-400 dark:text-zinc-600">
+                — 로그의 끝입니다 —
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -852,6 +980,19 @@ export function LogViewer({
             </Link>
           )}
         </div>
+      )}
+
+      {/* Floating Scroll-to-Top button */}
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          title="맨 위로"
+          aria-label="맨 위로"
+          className="fixed bottom-6 right-6 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-700 bg-white/90 dark:bg-zinc-900/90 text-zinc-700 dark:text-zinc-200 shadow-lg backdrop-blur hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-colors"
+        >
+          <ArrowUp className="h-4 w-4" />
+        </button>
       )}
     </div>
   );

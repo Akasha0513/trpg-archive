@@ -7,7 +7,7 @@ import { getEpisodeBySlugs, queryEpisodeMessages } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 200;
+const CHUNK_SIZE = 200;
 
 export default async function EpisodeViewerPage({
   params,
@@ -56,12 +56,11 @@ export default async function EpisodeViewerPage({
       ? Math.max(0, Math.floor(Number(seqParam)))
       : null;
 
-  const initialOffset =
-    parsedSeq !== null ? Math.floor(parsedSeq / PAGE_SIZE) * PAGE_SIZE : 0;
+  const initialOffset = parsedSeq !== null ? Math.max(0, parsedSeq - 20) : 0;
 
   const { total, messages } = queryEpisodeMessages(data.episode.id, {
     offset: initialOffset,
-    limit: PAGE_SIZE,
+    limit: CHUNK_SIZE,
   });
 
   return (
@@ -71,7 +70,7 @@ export default async function EpisodeViewerPage({
       initialMessages={messages}
       initialTotal={total}
       initialOffset={initialOffset}
-      pageSize={PAGE_SIZE}
+      chunkSize={CHUNK_SIZE}
       highlightSeq={parsedSeq}
       prevEpisode={data.prevEpisode}
       nextEpisode={data.nextEpisode}
