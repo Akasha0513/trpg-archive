@@ -454,11 +454,11 @@ export function extractMetadataFromMessages(messages: ParsedMessage[]): {
       }
     }
 
-    // Detect chapter / day / scene bookmarks (primarily in desc / system / short header lines)
+    // Detect chapter / session / scene / day bookmarks (in desc / system short lines)
     const text = msg.contentText.trim();
     if (text.length > 0 && text.length <= 80 && (msg.msgType === "desc" || msg.msgType === "system")) {
       if (
-        /^(Intro|Prologue|Interlude|Epilogue|Title|Act\s*\d+|Chapter\s*\d+|Part\s*\d+|Day\s*\d+)/i.test(
+        /^(Intro|Prologue|Interlude|Epilogue|Title|Act\s*\d+|Chapter\s*\d+|Part\s*\d+|Session\s*#?\d+|Episode\s*#?\d+|Day\s*\d+|인트로|프롤로그|인터루드|막간|에필로그|엔딩)/i.test(
           text
         ) &&
         !/,\s*Out\.?$/i.test(text)
@@ -468,7 +468,7 @@ export function extractMetadataFromMessages(messages: ParsedMessage[]): {
         bookmarks.push({ seq: msg.seq, label: text, kind: "scene" });
       } else if (/\d+\s*일차.*(개시|시작|낮|밤)?/.test(text) && !/종료/.test(text)) {
         bookmarks.push({ seq: msg.seq, label: text, kind: "day" });
-      } else if (/^제\s*\d+\s*(장|화|막|부)/.test(text)) {
+      } else if (/^(제\s*)?\d+\s*(장|화|막|부|세션)\b/.test(text)) {
         bookmarks.push({ seq: msg.seq, label: text, kind: "chapter" });
       }
     }

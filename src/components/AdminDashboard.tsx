@@ -423,6 +423,81 @@ export function AdminDashboard({
   >([]);
   const [deleteOriginalOnSplit, setDeleteOriginalOnSplit] = useState<boolean>(false);
   const [splitting, setSplitting] = useState(false);
+  const [splitSearchQ, setSplitSearchQ] = useState("");
+  const [splitSearchHits, setSplitSearchHits] = useState<
+    { seq: number; speaker: string; contentText: string }[]
+  >([]);
+  const [splitSearching, setSplitSearching] = useState(false);
+
+  function insertSplitPointAt(seq: number, label: string) {
+    if (!selectedEpisode) return;
+    const maxSeq = Math.max(0, selectedEpisode.messageCount - 1);
+    if (seq <= 0 || seq > maxSeq) return;
+
+    setSplitSegments((prev) => {
+      // Collect existing start points + new seq, sort & deduplicate
+      const startMap = new Map<number, string>();
+      if (prev.length > 0) {
+        for (const s of prev) startMap.set(s.startSeq, s.title);
+      } else {
+        startMap.set(0, `${selectedEpisode.title} - 파트 1`);
+      }
+      startMap.set(seq, label.slice(0, 60));
+
+      const sortedStarts = Array.from(startMap.entries()).sort((a, b) => a[0] - b[0]);
+      if (sortedStarts[0][0] > 0) {
+        sortedStarts.unshift([0, `${selectedEpisode.title} - 도입`]);
+      }
+
+      return sortedStarts.map(([start, title], idx) => ({
+        title,
+        startSeq: start,
+        endSeq: idx + 1 < sortedStarts.length ? sortedStarts[idx + 1][0] - 1 : maxSeq,
+      }));
+    });
+  }
+
+  function applyEqualSplit(parts: number) {
+    if (!selectedEpisode || parts < 2) return;
+    const total = selectedEpisode.messageCount;
+    const chunk = Math.ceil(total / parts);
+    const next: { title: string; startSeq: number; endSeq: number }[] = [];
+    for (let i = 0; i < parts; i++) {
+      const start = i * chunk;
+      if (start >= total) break;
+      const end = Math.min(total - 1, (i + 1) * chunk - 1);
+      next.push({
+        title: `${selectedEpisode.title} (${i + 1}/${parts})`,
+        startSeq: start,
+        endSeq: end,
+      });
+    }
+    setSplitSegments(next);
+  }
+
+  async function handleSplitSearch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedEpisode || !splitSearchQ.trim()) return;
+    setSplitSearching(true);
+    try {
+      const params = new URLSearchParams({
+        q: splitSearchQ.trim(),
+        limit: "30",
+        offset: "0",
+      });
+      const res = await fetch(
+        `/api/episodes/${encodeURIComponent(selectedEpisode.id)}/messages?${params.toString()}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          messages: { seq: number; speaker: string; contentText: string }[];
+        };
+        setSplitSearchHits(data.messages);
+      }
+    } finally {
+      setSplitSearching(false);
+    }
+  }
 
   useEffect(() => {
     if (!selectedEpisode) return;
@@ -1247,7 +1322,7 @@ export function AdminDashboard({
                           : "bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300"
                       }`}
                     >
-                      <Scissors className="h-3.5 w-3.5" /> 에피소드 분할 (0일차/1일차…)
+                      <Scissors className="h-3.5 w-3.5" /> 에피소드 분할
                     </button>
                   </div>
 
@@ -1452,23 +1527,92 @@ export function AdminDashboard({
                   {epToolTab === "split" && (
                     <div className="space-y-4">
                       <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                        긴 Roll20 로그 등을 <strong>0일차(인트로~프롤로그) / 1일차 / 2일차…</strong>처럼 여러 에피소드로 나눌 수 있습니다. 아래 구간은 감지된 일차 마커 기준으로 자동 제안되며 자유롭게 수정할 수 있습니다. (전체 메시지 인덱스: 0 ~{" "}
+                        긴 로그를 원하는 지점 기준으로 여러 에피소드로 나눌 수 있습니다. 아래에서 <strong>대사/구분선을 검색해 클릭으로 분할점을 추가</strong>하거나, 감지된 마커 클릭 / 균등 분할 / 직접 범위 입력을 사용할 수 있습니다. (전체 메시지 번호: 0 ~{" "}
                         {Math.max(0, selectedEpisode.messageCount - 1)})
                       </p>
+
+                      {/* Quick split presets */}
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="text-zinc-500 mr-1">빠른 분할:</span>
+                        {[2, 3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => applyEqualSplit(n)}
+                            className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                          >
+                            {n}등분
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Search any line to add split point */}
+                      <form onSubmit={handleSplitSearch} className="flex gap-2">
+                        <input
+                          type="text"
+                          value={splitSearchQ}
+                          onChange={(e) => setSplitSearchQ(e.target.value)}
+                          placeholder="분할 지점이 될 대사·장면명·구분선 검색 (예: 2화, 막간, Scene, ---)"
+                          className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-1.5 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          disabled={splitSearching || !splitSearchQ.trim()}
+                          className="rounded-lg bg-zinc-800 dark:bg-zinc-700 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                        >
+                          {splitSearching ? "검색 중..." : "지점 찾기"}
+                        </button>
+                      </form>
+
+                      {splitSearchHits.length > 0 && (
+                        <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-44 overflow-y-auto text-xs">
+                          {splitSearchHits.map((hit) => (
+                            <div
+                              key={hit.seq}
+                              className="flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                            >
+                              <div className="min-w-0 truncate">
+                                <span className="font-mono text-zinc-400 mr-1.5">
+                                  [{hit.seq}]
+                                </span>
+                                {hit.speaker && (
+                                  <span className="font-semibold mr-1.5">
+                                    {hit.speaker}
+                                  </span>
+                                )}
+                                <span className="text-zinc-600 dark:text-zinc-300">
+                                  {hit.contentText}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  insertSplitPointAt(hit.seq, hit.contentText)
+                                }
+                                className="shrink-0 rounded bg-indigo-600/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600/25"
+                              >
+                                + 여기서 분할
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       {selectedEpisode.bookmarks.length > 0 && (
                         <details className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 text-xs">
                           <summary className="cursor-pointer font-semibold text-zinc-700 dark:text-zinc-300">
-                            감지된 장면/일차 마커 참고 ({selectedEpisode.bookmarks.length}개)
+                            감지된 장면/챕터 마커 클릭해서 분할점 추가 ({selectedEpisode.bookmarks.length}개)
                           </summary>
                           <div className="mt-2 flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
                             {selectedEpisode.bookmarks.map((bm, i) => (
-                              <span
+                              <button
                                 key={`${bm.seq}-${i}`}
-                                className="rounded bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[11px]"
+                                type="button"
+                                onClick={() => insertSplitPointAt(bm.seq, bm.label)}
+                                className="rounded bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[11px] hover:bg-indigo-500/20 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
                               >
-                                [{bm.seq}] {bm.label}
-                              </span>
+                                + [{bm.seq}] {bm.label}
+                              </button>
                             ))}
                           </div>
                         </details>
@@ -1549,7 +1693,7 @@ export function AdminDashboard({
                             setSplitSegments((prev) => [
                               ...prev,
                               {
-                                title: `${prev.length}일차`,
+                                title: `파트 ${prev.length + 1}`,
                                 startSeq: Math.min(lastEnd + 1, maxSeq),
                                 endSeq: maxSeq,
                               },
