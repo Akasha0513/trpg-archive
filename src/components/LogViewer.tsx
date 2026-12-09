@@ -220,6 +220,60 @@ function extractDiceCard(html: string): ParsedDiceCard | null {
     }
   }
 
+  // 3. CCFOLIA (raw or post-processed) dice roll: e.g. "(3D6) ＞ 9[2,4,3] ＞ 9" or "(1D4) ＞ 1"
+  const plain = stripTags(html);
+  const ccMatch = /^(.*?)\s*\(([^()]+)\)\s*[＞>→]\s*(.+)$/.exec(plain);
+  if (ccMatch) {
+    const rawFlavor = ccMatch[1].trim();
+    const formula = ccMatch[2].trim();
+    const rightParts = ccMatch[3]
+      .split(/[＞>→]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (rightParts.length > 0) {
+      // Extract individual dice from bracket notation like "9[2,4,3]"
+      const dice: ParsedDiceCard["dice"] = [];
+      for (const part of rightParts) {
+        const bm = /\[([^\]]+)\]/.exec(part);
+        if (bm) {
+          for (const v of bm[1].split(/[,\s]+/).filter(Boolean)) {
+            dice.push({ value: v });
+          }
+        }
+      }
+
+      // Determine final numeric total and optional outcome banner (e.g. 성공 / 실패)
+      let total = "";
+      let banner: ParsedDiceCard["banner"] = null;
+      const last = rightParts[rightParts.length - 1];
+      if (/^-?\d+(?:\.\d+)?$/.test(last)) {
+        total = last;
+      } else {
+        const firstNum = /-?\d+(?:\.\d+)?/.exec(rightParts[0]);
+        total = firstNum ? firstNum[0] : last;
+        if (rightParts.length >= 2) {
+          const isCrit = /대성공|크리티컬|스페셜|クリティカル|スペシャル/i.test(last);
+          const isFumble = /대실패|펌블|ファンブル|실패|失敗/i.test(last);
+          banner = {
+            text: last,
+            kind: isCrit ? "crit" : isFumble ? "fumble" : "normal",
+          };
+        }
+      }
+
+      // Avoid repeating bare formula as flavor (e.g. "1D4" + "(1D4)")
+      const flavor =
+        rawFlavor && rawFlavor.toLowerCase() !== formula.toLowerCase()
+          ? rawFlavor
+          : null;
+
+      if (total) {
+        return { flavor, total, formula, dice, banner };
+      }
+    }
+  }
+
   return null;
 }
 

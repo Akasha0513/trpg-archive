@@ -303,9 +303,14 @@ function parseCcfoliaPost(html: string): Omit<ParseResult, "channels" | "speaker
     const timestamp = $el.find(".timestamp, .time, time").first().text().trim() || null;
 
     const $text = $el.find(".message-text").first();
-    const rawHtml =
+    const $rollResult = $el.find(".roll-result").first();
+    const textHtml =
       $text.length > 0 ? $text.html() || "" : $el.find(".message-content").html() || $el.html() || "";
-    const contentHtml = sanitizeLogHtml(rawHtml);
+    const rollHtml = $rollResult.length > 0 ? $rollResult.html() || "" : "";
+    const combinedRaw = rollHtml
+      ? `${textHtml}<div class="ccfolia-roll-result">${rollHtml}</div>`
+      : textHtml;
+    const contentHtml = sanitizeLogHtml(combinedRaw);
     const contentText = htmlToPlainText(contentHtml);
 
     if (!contentText && !contentHtml.includes("<img")) {
@@ -315,7 +320,7 @@ function parseCcfoliaPost(html: string): Omit<ParseResult, "channels" | "speaker
     let msgType: MessageType = "general";
     if (className.includes("system")) {
       msgType = "system";
-    } else if (looksLikeDiceRoll(contentText)) {
+    } else if ($rollResult.length > 0 || looksLikeDiceRoll(contentText)) {
       msgType = "roll";
     }
 
