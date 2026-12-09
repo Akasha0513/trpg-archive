@@ -59,17 +59,17 @@
   font-weight: 500;
 }
 
-/* FVTT Feature Call banner (e.g. 『언덕의 기사』의 『...』 !!) */
+/* FVTT Feature Call — unified with /em banner styling */
 .log-html-content .grail-feature-call {
-  @apply relative flex items-center justify-center min-h-[2.75rem] px-12 text-center font-serif font-bold text-base sm:text-lg text-zinc-900 dark:text-zinc-100;
+  display: inline;
 }
 
 .log-html-content .grail-feature-call .gfc-portrait {
-  @apply absolute left-0 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full object-cover border border-zinc-300 dark:border-zinc-600 m-0 !important;
+  @apply absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full object-cover border border-zinc-200/80 dark:border-zinc-800 m-0 !important;
 }
 
 .log-html-content .grail-feature-call .gfc-bang {
-  @apply ml-1 text-amber-600 dark:text-amber-400;
+  @apply ml-0.5;
 }
 
 /* FVTT Round Notice */

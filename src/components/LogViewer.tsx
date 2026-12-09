@@ -855,32 +855,19 @@ export function LogViewer({
                     );
                   }
 
-                  // 1.5. Emote (/em) & FVTT Feature Call — centered dramatic emphasis
+                  // 1.5. Emote (/em) & FVTT Feature Call — unified centered emphasis banner
                   const isFeatureCall = msg.contentHtml.includes("grail-feature-call");
                   if (msg.msgType === "emote" || isFeatureCall) {
                     const emoteColor =
                       msg.speakerColor || fallbackSpeakerColor(msg.speaker || "?");
-                    if (isFeatureCall) {
-                      return (
-                        <div
-                          key={msg.id}
-                          id={`msg-seq-${msg.seq}`}
-                          className={`my-3 rounded-xl border border-stone-300/80 dark:border-zinc-700/70 bg-stone-100/90 dark:bg-[#0c0e14] px-4 py-3 shadow-sm ${highlightRing}`}
-                        >
-                          <div
-                            className="log-html-content"
-                            dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
-                          />
-                        </div>
-                      );
-                    }
+                    const hasInlineGfcPortrait = msg.contentHtml.includes("gfc-portrait");
                     return (
                       <div
                         key={msg.id}
                         id={`msg-seq-${msg.seq}`}
-                        className={`my-2.5 relative flex items-center justify-center rounded-xl border border-amber-700/15 dark:border-amber-500/20 bg-[#f5e7d6]/85 dark:bg-amber-500/[0.08] px-12 py-2.5 text-center italic font-semibold text-[#653e10] dark:text-amber-200/95 ${fontSizeClass} ${highlightRing}`}
+                        className={`my-2.5 relative flex items-center justify-center min-h-[3.25rem] rounded-xl border border-amber-700/15 dark:border-amber-500/20 bg-[#f5e7d6]/85 dark:bg-amber-500/[0.08] px-14 py-2.5 text-center italic font-semibold text-[#653e10] dark:text-amber-200/95 ${fontSizeClass} ${highlightRing}`}
                       >
-                        {viewMode === "chat" && msg.avatarUrl && (
+                        {viewMode === "chat" && msg.avatarUrl && !hasInlineGfcPortrait && (
                           <div className="absolute left-3 top-1/2 -translate-y-1/2">
                             <AvatarImage
                               src={msg.avatarUrl}
@@ -890,7 +877,8 @@ export function LogViewer({
                           </div>
                         )}
                         <div className="min-w-0">
-                          {msg.speaker &&
+                          {!isFeatureCall &&
+                            msg.speaker &&
                             !msg.contentText.startsWith(msg.speaker) && (
                               <span className="mr-1.5 not-italic font-bold">
                                 {msg.speaker}

@@ -201,6 +201,7 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
     if (isFeatureCall) {
       const gfcPortrait = $content.find("img.gfc-portrait").first().attr("src")?.trim();
       if (gfcPortrait) avatarUrl = gfcPortrait;
+      $content.find("img.gfc-portrait").remove();
     }
 
     const rawContent = $content.html() || "";
