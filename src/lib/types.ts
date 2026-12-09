@@ -36,6 +36,7 @@ export interface CampaignRecord {
   title: string;
   system: string | null;
   period: string | null;
+  playedCharacter: string | null;
   description: string | null;
   coverImage: string | null;
   tags: string[];

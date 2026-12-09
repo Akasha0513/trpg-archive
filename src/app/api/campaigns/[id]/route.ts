@@ -46,6 +46,7 @@ export async function PATCH(
     slug?: string;
     system?: string | null;
     period?: string | null;
+    playedCharacter?: string | null;
     description?: string | null;
     coverImage?: string | null;
     tags?: string[];
@@ -65,6 +66,7 @@ export async function PATCH(
     slug: body.slug,
     system: body.system,
     period: body.period,
+    playedCharacter: body.playedCharacter,
     description: body.description,
     coverImage,
     tags: Array.isArray(body.tags)

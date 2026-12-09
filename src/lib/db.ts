@@ -138,6 +138,9 @@ function initSchema(db: DatabaseSync): void {
   if (!campaignCols.some((c) => c.name === "period")) {
     db.exec("ALTER TABLE campaigns ADD COLUMN period TEXT");
   }
+  if (!campaignCols.some((c) => c.name === "played_character")) {
+    db.exec("ALTER TABLE campaigns ADD COLUMN played_character TEXT");
+  }
 }
 
 export function getDb(): DatabaseSync {

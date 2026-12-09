@@ -184,6 +184,7 @@ export function AdminDashboard({
   const [cmpTitle, setCmpTitle] = useState("");
   const [cmpSystem, setCmpSystem] = useState("");
   const [cmpPeriod, setCmpPeriod] = useState("");
+  const [cmpPlayedChar, setCmpPlayedChar] = useState("");
   const [cmpDesc, setCmpDesc] = useState("");
   const [cmpCover, setCmpCover] = useState("");
   const [cmpTags, setCmpTags] = useState("");
@@ -196,6 +197,7 @@ export function AdminDashboard({
     setCmpTitle(c.title);
     setCmpSystem(c.system || "");
     setCmpPeriod(c.period || "");
+    setCmpPlayedChar(c.playedCharacter || "");
     setCmpDesc(c.description || "");
     setCmpCover(c.coverImage || "");
     setCmpTags(c.tags.join(", "));
@@ -208,6 +210,7 @@ export function AdminDashboard({
     setCmpTitle("");
     setCmpSystem("");
     setCmpPeriod("");
+    setCmpPlayedChar("");
     setCmpDesc("");
     setCmpCover("");
     setCmpTags("");
@@ -224,6 +227,7 @@ export function AdminDashboard({
         title: cmpTitle.trim(),
         system: cmpSystem.trim() || null,
         period: cmpPeriod.trim() || null,
+        playedCharacter: cmpPlayedChar.trim() || null,
         description: cmpDesc.trim() || null,
         coverImage: cmpCover.trim() || null,
         tags: cmpTags
@@ -848,17 +852,31 @@ export function AdminDashboard({
               />
             )}
 
-            <div>
-              <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                진행 시기
-              </label>
-              <input
-                type="text"
-                value={cmpPeriod}
-                onChange={(e) => setCmpPeriod(e.target.value)}
-                placeholder="예: 2026-10-08, 2024~2025, 2025 상반기~2025 하반기"
-                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  진행 시기
+                </label>
+                <input
+                  type="text"
+                  value={cmpPeriod}
+                  onChange={(e) => setCmpPeriod(e.target.value)}
+                  placeholder="예: 2025 상반기~하반기, 2026-10-08"
+                  className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  플레이 캐릭터 / 역할
+                </label>
+                <input
+                  type="text"
+                  value={cmpPlayedChar}
+                  onChange={(e) => setCmpPlayedChar(e.target.value)}
+                  placeholder="예: 『우행귀족』, 마스터(GM)"
+                  className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                />
+              </div>
             </div>
 
             <div>

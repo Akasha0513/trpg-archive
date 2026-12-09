@@ -56,6 +56,7 @@ interface RawCampaignRow {
   title: string;
   system: string | null;
   period: string | null;
+  played_character: string | null;
   description: string | null;
   cover_image: string | null;
   tags_json: string;
@@ -91,6 +92,7 @@ function mapCampaignRow(row: RawCampaignRow): CampaignRecord {
     title: row.title,
     system: row.system,
     period: row.period ?? null,
+    playedCharacter: row.played_character ?? null,
     description: row.description,
     coverImage: row.cover_image,
     tags: safeJsonParse<string[]>(row.tags_json, []),
@@ -282,6 +284,7 @@ export function createCampaign(input: {
   slug?: string;
   system?: string | null;
   period?: string | null;
+  playedCharacter?: string | null;
   description?: string | null;
   coverImage?: string | null;
   tags?: string[];
@@ -297,15 +300,16 @@ export function createCampaign(input: {
   withTransaction(db, () => {
     db.prepare(
       `INSERT INTO campaigns (
-        id, slug, title, system, period, description, cover_image, tags_json,
+        id, slug, title, system, period, played_character, description, cover_image, tags_json,
         visibility, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       slug,
       input.title.trim(),
       input.system?.trim() || null,
       input.period?.trim() || null,
+      input.playedCharacter?.trim() || null,
       input.description?.trim() || null,
       input.coverImage?.trim() || null,
       JSON.stringify(input.tags || []),
@@ -336,6 +340,7 @@ export function updateCampaign(
     slug?: string;
     system?: string | null;
     period?: string | null;
+    playedCharacter?: string | null;
     description?: string | null;
     coverImage?: string | null;
     tags?: string[];
@@ -361,6 +366,7 @@ export function updateCampaign(
         title = ?,
         system = ?,
         period = ?,
+        played_character = ?,
         description = ?,
         cover_image = ?,
         tags_json = ?,
@@ -373,6 +379,9 @@ export function updateCampaign(
       input.title !== undefined ? input.title.trim() : current.title,
       input.system !== undefined ? input.system?.trim() || null : current.system,
       input.period !== undefined ? input.period?.trim() || null : current.period,
+      input.playedCharacter !== undefined
+        ? input.playedCharacter?.trim() || null
+        : current.playedCharacter,
       input.description !== undefined
         ? input.description?.trim() || null
         : current.description,

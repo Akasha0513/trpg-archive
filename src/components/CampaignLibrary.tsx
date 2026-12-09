@@ -1,6 +1,6 @@
 "use client";
 
-import { BookMarked, Calendar, Layers, MessageSquare, Search, Shield, Tag } from "lucide-react";
+import { BookMarked, Calendar, Layers, MessageSquare, Search, Shield, Tag, User } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { AuthUser, CampaignRecord } from "@/lib/types";
@@ -255,10 +255,20 @@ export function CampaignLibrary({
                 {/* Body */}
                 <div className="flex flex-1 flex-col justify-between p-4">
                   <div className="space-y-2">
-                    {campaign.period && (
-                      <div className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                        <Calendar className="h-3.5 w-3.5 shrink-0" />
-                        <span>{campaign.period}</span>
+                    {(campaign.period || campaign.playedCharacter) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        {campaign.period && (
+                          <span className="inline-flex items-center gap-1 font-medium text-indigo-600 dark:text-indigo-400">
+                            <Calendar className="h-3.5 w-3.5 shrink-0" />
+                            <span>{campaign.period}</span>
+                          </span>
+                        )}
+                        {campaign.playedCharacter && (
+                          <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                            <User className="h-3.5 w-3.5 shrink-0" />
+                            <span>{campaign.playedCharacter}</span>
+                          </span>
+                        )}
                       </div>
                     )}
                     <p className="text-sm text-zinc-600 dark:text-zinc-400 whitespace-pre-line line-clamp-4 min-h-[2.5rem]">

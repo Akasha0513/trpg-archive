@@ -5,6 +5,7 @@ import {
   Lock,
   MessageSquare,
   Shield,
+  User,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -101,6 +102,12 @@ export default async function CampaignDetailPage({
               <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
                 <Calendar className="h-3 w-3" />
                 {campaign.period}
+              </span>
+            )}
+            {campaign.playedCharacter && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <User className="h-3 w-3" />
+                {campaign.playedCharacter}
               </span>
             )}
             {user?.isAdmin && <VisibilityBadge visibility={campaign.visibility} />}
