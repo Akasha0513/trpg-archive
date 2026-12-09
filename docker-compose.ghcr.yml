@@ -1,0 +1,33 @@
+version: "3.8"
+
+services:
+  trpg-archive:
+    # .env 파일의 GHCR_IMAGE (예: ghcr.io/your-id/trpg-archive:latest) 를 사용합니다
+    image: ${GHCR_IMAGE}
+    container_name: trpg-archive
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATA_DIR=/app/data
+      - ALLOW_DEV_LOGIN=false
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  # trpg-archive 컨테이너만 감시하여 새 이미지가 푸시되면 자동 업데이트합니다.
+  # (Foundry VTT, Cloudflared 등 다른 컨테이너는 건드리지 않습니다.)
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: trpg-archive-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WATCHTOWER_LABEL_ENABLE=true
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_POLL_INTERVAL=300

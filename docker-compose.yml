@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  trpg-archive:
+    build: .
+    container_name: trpg-archive
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      # 시놀로지 NAS 공유 폴더와 연결 (SQLite DB + 로컬 저장 이미지 + 원본 HTML)
+      - ./data:/app/data
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATA_DIR=/app/data
+      - ALLOW_DEV_LOGIN=false

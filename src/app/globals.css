@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  html:not(.dark) {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-zinc-50 text-zinc-900 dark:bg-[#0d0f14] dark:text-zinc-100 antialiased selection:bg-indigo-500/30;
+  }
+}
+
+/* Rich HTML inside TRPG log messages */
+.log-html-content {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.log-html-content p {
+  margin: 0.25rem 0;
+}
+
+.log-html-content p:first-child {
+  margin-top: 0;
+}
+
+.log-html-content p:last-child {
+  margin-bottom: 0;
+}
+
+.log-html-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  margin-top: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.log-html-content a {
+  @apply text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:opacity-80;
+}
+
+.log-html-content blockquote {
+  @apply border-l-2 border-zinc-300 dark:border-zinc-700 pl-3 my-2 text-zinc-600 dark:text-zinc-400;
+}
+
+.log-html-content hr {
+  @apply my-3 border-zinc-200 dark:border-zinc-800;
+}
+
+/* Roll20 inline rolls & roll results */
+.log-html-content .inlinerollresult {
+  @apply inline-block px-1.5 py-0.5 mx-0.5 rounded font-mono font-semibold text-xs bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30;
+}
+
+.log-html-content .formula {
+  @apply font-mono text-xs px-2 py-1 rounded bg-zinc-200/80 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-300 inline-block my-1;
+}
+
+.log-html-content .rolled {
+  @apply font-mono font-bold text-base text-indigo-600 dark:text-indigo-300 ml-2;
+}
+
+/* Foundry VTT dice rolls & cards */
+.log-html-content .dice-roll {
+  @apply my-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700/80 bg-zinc-100/80 dark:bg-zinc-900/80 p-2.5;
+}
+
+.log-html-content .dice-formula {
+  @apply font-mono text-xs text-zinc-600 dark:text-zinc-400 text-center pb-1 border-b border-zinc-200 dark:border-zinc-800;
+}
+
+.log-html-content .dice-total {
+  @apply font-mono text-lg font-bold text-center pt-1 text-indigo-600 dark:text-indigo-300;
+}
+
+.log-html-content .dice-tooltip {
+  @apply text-xs text-zinc-500 dark:text-zinc-400 mt-1;
+}
+
+.log-html-content table {
+  @apply w-full border-collapse my-2 text-sm;
+}
+
+.log-html-content th,
+.log-html-content td {
+  @apply border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-left;
+}
+
+.log-html-content th {
+  @apply bg-zinc-100 dark:bg-zinc-800/80 font-semibold;
+}
