@@ -51,6 +51,38 @@ interface LogViewerProps {
   isAdmin: boolean;
 }
 
+const WIDE_CHAR_RE = /[가-힣ᄀ-ᇿ㄰-㆏㐀-鿿豈-﫿぀-ヿ　-〿＀-｠￠-￦]/;
+const NARROW_GLYPHS = "0123456789ABCDEFXYZ#*+=";
+const HANJA_GLYPHS = "無明滅影闇秘封印虛空幻夢魔靈眞名消去隱蔽";
+
+function randomScrambleGlyph(ch: string): string {
+  if (!WIDE_CHAR_RE.test(ch)) {
+    return NARROW_GLYPHS[Math.floor(Math.random() * NARROW_GLYPHS.length)];
+  }
+  const r = Math.random();
+  if (r < 0.6) {
+    return String.fromCharCode(0xac00 + Math.floor(Math.random() * 11172));
+  }
+  if (r < 0.85) {
+    return String.fromCharCode(0x30a2 + Math.floor(Math.random() * (0x30f3 - 0x30a2 + 1)));
+  }
+  return HANJA_GLYPHS[Math.floor(Math.random() * HANJA_GLYPHS.length)];
+}
+
+function scrambleElementText(el: Element): void {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    const src = node.nodeValue;
+    if (!src || !src.trim()) continue;
+    let out = "";
+    for (const ch of src) {
+      out += /\s/.test(ch) ? ch : randomScrambleGlyph(ch);
+    }
+    node.nodeValue = out;
+  }
+}
+
 const SPEAKER_PALETTE = [
   "#818cf8",
   "#f472b6",
@@ -344,6 +376,18 @@ export function LogViewer({
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [loadMoreBottom]);
+
+  // Live width-preserving scramble ticker for FVTT ||정보말소|| (.grail-concealed / .grail-ui-concealed)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const nodes = document.querySelectorAll(
+        ".log-html-content .grail-concealed, .log-html-content .grail-ui-concealed"
+      );
+      if (nodes.length === 0) return;
+      nodes.forEach((el) => scrambleElementText(el));
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (highlightSeq !== null) {
