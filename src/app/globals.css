@@ -86,13 +86,13 @@
   }
 }
 
-/* FVTT Feature Call — unified with /em banner styling */
+/* FVTT Feature Call — unified with /em (32px left portrait, same height/tone as desc) */
 .log-html-content .grail-feature-call {
   display: inline;
 }
 
 .log-html-content .grail-feature-call .gfc-portrait {
-  @apply absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full object-cover border border-zinc-200/80 dark:border-zinc-800 m-0 !important;
+  @apply absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md object-cover m-0 !important;
 }
 
 .log-html-content .grail-feature-call .gfc-bang {
@@ -104,24 +104,23 @@
   @apply flex items-center justify-center gap-2 font-semibold text-xs text-zinc-700 dark:text-zinc-300;
 }
 
-/* Roll20 inline rolls & roll results */
+/* Roll20 inline rolls & compact roll results */
 .log-html-content .inlinerollresult {
   @apply inline-block px-1.5 py-0.5 mx-0.5 rounded font-mono font-semibold text-xs bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30;
 }
 
-.log-html-content .clear {
-  display: none !important;
-}
-
+.log-html-content .clear,
 .log-html-content .backing {
   display: none !important;
 }
 
 .log-html-content .formula {
-  @apply inline-flex flex-wrap items-center gap-1 font-mono text-xs px-2.5 py-1 rounded-md bg-stone-200/80 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-200 my-1 mr-1.5 !important;
+  @apply inline-flex flex-wrap items-center gap-1 font-mono text-xs px-2 py-0.5 rounded bg-stone-200/70 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-300 mr-1.5 !important;
   float: none !important;
-  border: 1px solid rgba(161, 161, 170, 0.28) !important;
-  line-height: 1.4 !important;
+  border: 1px solid rgba(161, 161, 170, 0.25) !important;
+  line-height: 1.35 !important;
+  margin-top: 2px !important;
+  margin-bottom: 2px !important;
 }
 
 .log-html-content .formattedformula .dicegrouping,
@@ -134,38 +133,38 @@
 }
 
 .log-html-content .formattedformula .didroll {
-  @apply inline-flex items-center justify-center min-w-[1.4rem] px-1 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 font-bold !important;
+  @apply inline-flex items-center justify-center min-w-[1.25rem] px-1 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 font-bold !important;
   text-shadow: none !important;
   min-height: auto !important;
   margin: 0 2px !important;
 }
 
 .log-html-content .rolled {
-  @apply inline-flex items-center justify-center font-mono font-bold text-lg text-indigo-700 dark:text-indigo-200 bg-indigo-500/15 dark:bg-indigo-500/20 px-3 py-0.5 rounded-lg ml-1.5 !important;
+  @apply inline-flex items-center justify-center font-mono font-bold text-base text-indigo-700 dark:text-indigo-200 bg-indigo-500/15 dark:bg-indigo-500/20 px-2.5 py-0.5 rounded-md ml-1 !important;
   border: 1px solid rgba(99, 102, 241, 0.35) !important;
-  line-height: 1.4 !important;
+  line-height: 1.3 !important;
   cursor: default !important;
 }
 
-/* Foundry VTT dice rolls & cards */
+/* Foundry VTT compact dice rolls & cards */
 .log-html-content .roll-flavor {
-  @apply text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-2;
+  @apply text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1.5;
 }
 
 .log-html-content .dice-roll {
-  @apply my-1 rounded-lg border border-stone-200 dark:border-zinc-700/80 bg-stone-100/70 dark:bg-zinc-900/75 p-3;
+  @apply inline-block min-w-[180px] max-w-[320px] rounded-lg border border-stone-200/90 dark:border-zinc-700/70 bg-white/70 dark:bg-zinc-950/50 px-3 py-2;
 }
 
 .log-html-content .dice-result {
-  @apply flex flex-col gap-2;
+  @apply flex flex-col gap-1.5;
 }
 
 .log-html-content .dice-formula {
-  @apply font-mono text-xs text-zinc-600 dark:text-zinc-300 pb-2 border-b border-stone-200 dark:border-zinc-800;
+  @apply font-mono text-[11px] text-zinc-600 dark:text-zinc-400 pb-1 border-b border-stone-200/80 dark:border-zinc-800;
 }
 
 .log-html-content .dice-formula .formula-list {
-  @apply flex flex-wrap items-center justify-center gap-1.5 list-none p-0 m-0;
+  @apply flex flex-wrap items-center gap-1 list-none p-0 m-0;
 }
 
 .log-html-content .dice-formula .formula-list li {
@@ -173,31 +172,31 @@
 }
 
 .log-html-content .dice-formula .formula-list li.die {
-  @apply min-w-[1.6rem] px-1.5 py-0.5 rounded bg-stone-200/90 dark:bg-zinc-800 border border-stone-300 dark:border-zinc-700 font-bold text-zinc-800 dark:text-zinc-100;
+  @apply min-w-[1.35rem] px-1 py-0.5 rounded bg-stone-200/80 dark:bg-zinc-800 border border-stone-300/80 dark:border-zinc-700 font-bold text-zinc-800 dark:text-zinc-100;
 }
 
 .log-html-content .dice-tooltip {
-  @apply text-xs text-zinc-500 dark:text-zinc-400;
+  @apply text-[11px] text-zinc-500 dark:text-zinc-400;
 }
 
 .log-html-content .dice-tooltip .tooltip-part {
-  @apply py-1;
+  @apply py-0.5;
 }
 
 .log-html-content .dice-tooltip .part-header {
-  @apply flex items-center justify-between gap-3 text-xs font-mono text-zinc-600 dark:text-zinc-400 mb-1;
+  @apply flex items-center justify-between gap-3 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 mb-0.5;
 }
 
 .log-html-content .dice-tooltip .part-total {
-  @apply font-bold text-zinc-800 dark:text-zinc-200;
+  @apply font-bold text-zinc-700 dark:text-zinc-200;
 }
 
 .log-html-content .dice-tooltip .dice-rolls {
-  @apply flex flex-wrap items-center gap-1.5 list-none p-0 m-0;
+  @apply flex flex-wrap items-center gap-1 list-none p-0 m-0;
 }
 
 .log-html-content .dice-tooltip .dice-rolls li.roll {
-  @apply inline-flex items-center justify-center min-w-[1.65rem] h-6 px-1.5 rounded border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-mono text-xs font-bold text-zinc-800 dark:text-zinc-100;
+  @apply inline-flex items-center justify-center min-w-[1.4rem] h-5 px-1 rounded border border-stone-300 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 font-mono text-[11px] font-bold text-zinc-800 dark:text-zinc-100;
 }
 
 .log-html-content .dice-tooltip .dice-rolls li.roll.discarded {
@@ -213,15 +212,15 @@
 }
 
 .log-html-content .dice-flavor {
-  @apply text-[11px] text-zinc-500 dark:text-zinc-400 text-center;
+  display: none;
 }
 
 .log-html-content .dice-total {
-  @apply font-mono text-2xl font-bold text-center text-indigo-600 dark:text-indigo-300;
+  @apply font-mono text-xl font-bold text-indigo-600 dark:text-indigo-300 pt-0.5;
 }
 
 .log-html-content .roll-result-banner {
-  @apply mt-2 rounded-md py-1 px-2.5 text-center text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300;
+  @apply mt-1.5 inline-block rounded px-2 py-0.5 text-[11px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300;
 }
 
 .log-html-content .roll-result-banner.roll-crit {

@@ -882,14 +882,14 @@ export function LogViewer({
                     ? "ring-2 ring-indigo-500/80 bg-indigo-500/10 rounded-lg px-2 -mx-2"
                     : "";
 
-                  // 1. Literary description / narration — centered italic bold like Roll20/FVTT /desc
+                  // 1. Literary description / narration — clean centered italic bold
                   if (msg.msgType === "desc") {
                     const prevWasDesc = prev?.msgType === "desc";
                     return (
                       <div
                         key={msg.id}
                         id={`msg-seq-${msg.seq}`}
-                        className={`${prevWasDesc ? "pt-1" : "pt-5 pb-1"} px-4 sm:px-10 text-center italic font-semibold text-zinc-700 dark:text-zinc-200/95 ${fontSizeClass} ${highlightRing}`}
+                        className={`${prevWasDesc ? "py-1" : "pt-3 pb-1.5"} px-12 text-center italic font-semibold text-zinc-700 dark:text-zinc-200/95 ${fontSizeClass} ${highlightRing}`}
                       >
                         <div
                           className="log-html-content"
@@ -899,32 +899,34 @@ export function LogViewer({
                     );
                   }
 
-                  // 1.5. Emote (/em) & FVTT Feature Call — unified centered emphasis banner
+                  // 1.5. Emote (/em) & FVTT Feature Call — same height/width/tone as desc, with 32px left portrait
                   const isFeatureCall = msg.contentHtml.includes("grail-feature-call");
                   if (msg.msgType === "emote" || isFeatureCall) {
-                    const emoteColor =
-                      msg.speakerColor || fallbackSpeakerColor(msg.speaker || "?");
+                    const prevWasCenter =
+                      prev?.msgType === "desc" ||
+                      prev?.msgType === "emote" ||
+                      Boolean(prev?.contentHtml.includes("grail-feature-call"));
                     const hasInlineGfcPortrait = msg.contentHtml.includes("gfc-portrait");
                     return (
                       <div
                         key={msg.id}
                         id={`msg-seq-${msg.seq}`}
-                        className={`my-2.5 relative flex items-center justify-center min-h-[3.25rem] rounded-xl border border-amber-700/15 dark:border-amber-500/20 bg-[#f5e7d6]/85 dark:bg-amber-500/[0.08] px-14 py-2.5 text-center italic font-semibold text-[#653e10] dark:text-amber-200/95 ${fontSizeClass} ${highlightRing}`}
+                        className={`relative ${prevWasCenter ? "py-1.5" : "pt-3 pb-1.5"} px-12 text-center italic font-semibold text-zinc-700 dark:text-zinc-200/95 ${fontSizeClass} ${highlightRing}`}
                       >
                         {viewMode === "chat" && msg.avatarUrl && !hasInlineGfcPortrait && (
-                          <div className="absolute left-3 top-1/2 -translate-y-1/2">
-                            <AvatarImage
-                              src={msg.avatarUrl}
-                              speaker={msg.speaker}
-                              color={emoteColor}
-                            />
-                          </div>
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={msg.avatarUrl}
+                            alt={msg.speaker}
+                            loading="lazy"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md object-cover"
+                          />
                         )}
                         <div className="min-w-0">
                           {!isFeatureCall &&
                             msg.speaker &&
                             !msg.contentText.startsWith(msg.speaker) && (
-                              <span className="mr-1.5 not-italic font-bold">
+                              <span className="mr-1.5">
                                 {msg.speaker}
                               </span>
                             )}
@@ -1080,7 +1082,7 @@ export function LogViewer({
                         <div
                           className={`log-html-content text-zinc-800 dark:text-zinc-200 ${fontSizeClass} ${
                             msg.msgType === "roll"
-                              ? "mt-1 rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/80 dark:bg-zinc-900/70 px-3.5 py-2.5"
+                              ? "mt-1 inline-block max-w-full rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/90 dark:bg-zinc-900/75 px-3 py-2"
                               : ""
                           }`}
                           dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
