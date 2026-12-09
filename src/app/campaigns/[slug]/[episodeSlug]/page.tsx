@@ -74,6 +74,7 @@ export default async function EpisodeViewerPage({
       highlightSeq={parsedSeq}
       prevEpisode={data.prevEpisode}
       nextEpisode={data.nextEpisode}
+      seriesEpisodes={data.seriesEpisodes}
       isAdmin={Boolean(user?.isAdmin)}
     />
   );

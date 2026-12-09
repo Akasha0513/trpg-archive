@@ -423,6 +423,12 @@ export function getEpisodeBySlugs(
   episode: EpisodeRecord;
   prevEpisode: { slug: string; title: string } | null;
   nextEpisode: { slug: string; title: string } | null;
+  seriesEpisodes: {
+    slug: string;
+    title: string;
+    playedAt: string | null;
+    messageCount: number;
+  }[];
 } | null {
   const db = getDb();
   const cmpRow = db
@@ -448,15 +454,17 @@ export function getEpisodeBySlugs(
     return null;
   }
 
-  // Gather visible sibling episodes for prev/next navigation
+  // Gather visible sibling episodes for series sidebar & prev/next navigation
   const siblings = db
     .prepare(
-      "SELECT id, slug, title, visibility FROM episodes WHERE campaign_id = ? ORDER BY episode_order ASC, created_at ASC"
+      "SELECT id, slug, title, played_at, message_count, visibility FROM episodes WHERE campaign_id = ? ORDER BY episode_order ASC, created_at ASC"
     )
     .all(cmpRow.id) as {
     id: string;
     slug: string;
     title: string;
+    played_at: string | null;
+    message_count: number;
     visibility: EpisodeVisibility;
   }[];
 
@@ -477,6 +485,13 @@ export function getEpisodeBySlugs(
       ? { slug: visibleSiblings[idx + 1].slug, title: visibleSiblings[idx + 1].title }
       : null;
 
+  const seriesEpisodes = visibleSiblings.map((s) => ({
+    slug: s.slug,
+    title: s.title,
+    playedAt: s.played_at,
+    messageCount: Number(s.message_count),
+  }));
+
   const campaign = mapCampaignRow(cmpRow);
   const episode = mapEpisodeRow(epRow, cmpRow.visibility);
   if (user?.isAdmin) {
@@ -484,7 +499,7 @@ export function getEpisodeBySlugs(
     episode.allowedUsers = getEpisodeAccessList(epRow.id);
   }
 
-  return { campaign, episode, prevEpisode, nextEpisode };
+  return { campaign, episode, prevEpisode, nextEpisode, seriesEpisodes };
 }
 
 export function createEpisodeWithMessages(input: {
