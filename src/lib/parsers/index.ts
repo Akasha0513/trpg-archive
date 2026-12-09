@@ -180,7 +180,7 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
     const sourceMsgId = $el.attr("data-message-id") || null;
 
     const $header = $el.find("header.message-header").first();
-    const avatarUrl =
+    let avatarUrl =
       $el.find("img.message-portrait").first().attr("src")?.trim() || null;
 
     const $sender = $header.find(".message-sender").first().clone();
@@ -194,6 +194,15 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
       null;
 
     const $content = $el.find(".message-content").first();
+    const isFeatureCall =
+      className.includes("grail-feature-call-message") ||
+      $content.find(".grail-feature-call").length > 0;
+
+    if (isFeatureCall) {
+      const gfcPortrait = $content.find("img.gfc-portrait").first().attr("src")?.trim();
+      if (gfcPortrait) avatarUrl = gfcPortrait;
+    }
+
     const rawContent = $content.html() || "";
     const contentHtml = sanitizeLogHtml(rawContent);
     const contentText = htmlToPlainText(contentHtml);
@@ -207,7 +216,7 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
       msgType = "desc";
     } else if (className.includes("whisper")) {
       msgType = "whisper";
-    } else if (/\bemote\b|\bem\b/.test(className)) {
+    } else if (isFeatureCall || /\bemote\b|\bem\b/.test(className)) {
       msgType = "emote";
     } else if (
       className.includes("grail-round-notice-message") ||
@@ -215,7 +224,6 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
     ) {
       msgType = "system";
     } else if (
-      className.includes("grail-feature-call-message") ||
       $content.find(".dice-roll, .dice-result, .dice-total").length > 0
     ) {
       msgType = "roll";

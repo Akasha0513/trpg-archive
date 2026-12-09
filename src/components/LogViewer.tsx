@@ -855,10 +855,25 @@ export function LogViewer({
                     );
                   }
 
-                  // 1.5. Emote (/em) — centered dramatic emphasis like Roll20/FVTT /em
-                  if (msg.msgType === "emote") {
+                  // 1.5. Emote (/em) & FVTT Feature Call — centered dramatic emphasis
+                  const isFeatureCall = msg.contentHtml.includes("grail-feature-call");
+                  if (msg.msgType === "emote" || isFeatureCall) {
                     const emoteColor =
                       msg.speakerColor || fallbackSpeakerColor(msg.speaker || "?");
+                    if (isFeatureCall) {
+                      return (
+                        <div
+                          key={msg.id}
+                          id={`msg-seq-${msg.seq}`}
+                          className={`my-3 rounded-xl border border-stone-300/80 dark:border-zinc-700/70 bg-stone-100/90 dark:bg-[#0c0e14] px-4 py-3 shadow-sm ${highlightRing}`}
+                        >
+                          <div
+                            className="log-html-content"
+                            dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
+                          />
+                        </div>
+                      );
+                    }
                     return (
                       <div
                         key={msg.id}
