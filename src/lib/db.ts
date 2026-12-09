@@ -141,6 +141,70 @@ function initSchema(db: DatabaseSync): void {
   if (!campaignCols.some((c) => c.name === "played_character")) {
     db.exec("ALTER TABLE campaigns ADD COLUMN played_character TEXT");
   }
+
+  // Normalize any existing speaker names that contain HTML pretty-print newlines/multi-spaces
+  const dirtySpeakers = db
+    .prepare(
+      `SELECT DISTINCT episode_id, speaker FROM messages
+       WHERE speaker LIKE '%' || char(10) || '%'
+          OR speaker LIKE '%' || char(13) || '%'
+          OR speaker LIKE '%' || char(9) || '%'
+          OR speaker LIKE '%  %'`
+    )
+    .all() as { episode_id: string; speaker: string }[];
+
+  if (dirtySpeakers.length > 0) {
+    const affectedEpisodeIds = new Set<string>();
+    const updateMsg = db.prepare(
+      "UPDATE messages SET speaker = ? WHERE episode_id = ? AND speaker = ?"
+    );
+    db.exec("BEGIN");
+    try {
+      for (const row of dirtySpeakers) {
+        const cleaned = row.speaker
+          .replace(/[\r\n\t\u00a0]+/g, " ")
+          .replace(/\s{2,}/g, " ")
+          .trim();
+        if (cleaned !== row.speaker) {
+          updateMsg.run(cleaned, row.episode_id, row.speaker);
+          affectedEpisodeIds.add(row.episode_id);
+        }
+      }
+      const speakerQuery = db.prepare(
+        `SELECT speaker, COUNT(*) AS cnt, MAX(speaker_color) AS color, MAX(avatar_url) AS avatar_url
+         FROM messages
+         WHERE episode_id = ? AND speaker != ''
+         GROUP BY speaker
+         ORDER BY cnt DESC`
+      );
+      const updateEp = db.prepare(
+        "UPDATE episodes SET speakers_json = ? WHERE id = ?"
+      );
+      for (const eid of affectedEpisodeIds) {
+        const rows = speakerQuery.all(eid) as {
+          speaker: string;
+          cnt: number;
+          color: string | null;
+          avatar_url: string | null;
+        }[];
+        const summary = rows.map((r) => ({
+          name: r.speaker,
+          count: Number(r.cnt),
+          color: r.color,
+          avatarUrl: r.avatar_url,
+        }));
+        updateEp.run(JSON.stringify(summary), eid);
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // ignore
+      }
+      throw err;
+    }
+  }
 }
 
 export function getDb(): DatabaseSync {

@@ -46,6 +46,13 @@ export function detectLogFormat(html: string): LogSourceFormat {
   return "generic";
 }
 
+function normalizeSpeakerName(raw: string): string {
+  return raw
+    .replace(/[\r\n\t\u00a0]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function normalizeColor(raw: string | undefined | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -114,7 +121,7 @@ function parseRoll20(html: string): Omit<ParseResult, "channels" | "speakers" | 
       lastSpeaker = "";
       lastAvatar = null;
     } else if ($by.length > 0) {
-      speaker = $by.text().trim().replace(/:\s*$/, "").trim();
+      speaker = normalizeSpeakerName($by.text().trim().replace(/:\s*$/, ""));
       avatarUrl = avatarSrc;
       lastSpeaker = speaker;
       lastAvatar = avatarUrl;
@@ -186,7 +193,7 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
     const $sender = $header.find(".message-sender").first().clone();
     const userName = $sender.find(".message-user").first().text().trim() || null;
     $sender.find(".message-user").remove();
-    const speaker = $sender.text().trim();
+    const speaker = normalizeSpeakerName($sender.text());
 
     const timestamp =
       $header.find(".message-absolute-timestamp").first().text().trim() ||
@@ -295,7 +302,7 @@ function parseCcfoliaPost(html: string): Omit<ParseResult, "channels" | "speaker
     }
 
     const $speaker = $el.find(".speaker").first();
-    const speaker = $speaker.text().trim();
+    const speaker = normalizeSpeakerName($speaker.text());
     const speakerStyle = $speaker.attr("style") || "";
     const colorMatch = /(?:--speaker-color|color)\s*:\s*([^;]+)/i.exec(speakerStyle);
     const speakerColor = normalizeColor(colorMatch?.[1]);
@@ -367,7 +374,7 @@ function parseCcfoliaRaw(html: string): Omit<ParseResult, "channels" | "speakers
     const channelMatch = /\[([^\]]+)\]/.exec(channelRaw);
     const channel = (channelMatch?.[1] || channelRaw || "main").trim();
 
-    const speaker = $(spans[1]).text().trim();
+    const speaker = normalizeSpeakerName($(spans[1]).text());
     const rawHtml = $(spans[2]).html() || "";
     const contentHtml = sanitizeLogHtml(rawHtml);
     const contentText = htmlToPlainText(contentHtml);
