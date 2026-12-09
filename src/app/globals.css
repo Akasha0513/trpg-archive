@@ -58,11 +58,18 @@
 }
 
 .log-html-content .formula {
-  @apply font-mono text-xs px-2 py-1 rounded bg-zinc-200/80 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-300 inline-block my-1;
+  @apply font-mono text-xs px-2 py-1 rounded bg-stone-200/80 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-300 inline-block my-1 !important;
+  border-color: rgba(161, 161, 170, 0.3) !important;
 }
 
 .log-html-content .rolled {
-  @apply font-mono font-bold text-base text-indigo-600 dark:text-indigo-300 ml-2;
+  @apply font-mono font-bold text-base text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 dark:bg-indigo-500/20 px-2.5 py-0.5 rounded ml-2 inline-block !important;
+  border: 1px solid rgba(99, 102, 241, 0.3) !important;
+}
+
+.dark .log-html-content .didroll {
+  color: #f4f4f5 !important;
+  text-shadow: none !important;
 }
 
 /* Foundry VTT dice rolls & cards */

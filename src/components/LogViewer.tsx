@@ -838,19 +838,54 @@ export function LogViewer({
                     ? "ring-2 ring-indigo-500/80 bg-indigo-500/10 rounded-lg px-2 -mx-2"
                     : "";
 
-                  // 1. Literary description / narration — clean centered prose without heavy box
+                  // 1. Literary description / narration — centered italic bold like Roll20/FVTT /desc
                   if (msg.msgType === "desc") {
                     const prevWasDesc = prev?.msgType === "desc";
                     return (
                       <div
                         key={msg.id}
                         id={`msg-seq-${msg.seq}`}
-                        className={`${prevWasDesc ? "pt-1" : "pt-5 pb-1"} px-4 sm:px-10 text-center text-zinc-600 dark:text-zinc-300/90 ${fontSizeClass} ${highlightRing}`}
+                        className={`${prevWasDesc ? "pt-1" : "pt-5 pb-1"} px-4 sm:px-10 text-center italic font-semibold text-zinc-700 dark:text-zinc-200/95 ${fontSizeClass} ${highlightRing}`}
                       >
                         <div
                           className="log-html-content"
                           dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
                         />
+                      </div>
+                    );
+                  }
+
+                  // 1.5. Emote (/em) — centered dramatic emphasis like Roll20/FVTT /em
+                  if (msg.msgType === "emote") {
+                    const emoteColor =
+                      msg.speakerColor || fallbackSpeakerColor(msg.speaker || "?");
+                    return (
+                      <div
+                        key={msg.id}
+                        id={`msg-seq-${msg.seq}`}
+                        className={`my-2.5 relative flex items-center justify-center rounded-xl border border-amber-700/15 dark:border-amber-500/20 bg-[#f5e7d6]/85 dark:bg-amber-500/[0.08] px-12 py-2.5 text-center italic font-semibold text-[#653e10] dark:text-amber-200/95 ${fontSizeClass} ${highlightRing}`}
+                      >
+                        {viewMode === "chat" && msg.avatarUrl && (
+                          <div className="absolute left-3 top-1/2 -translate-y-1/2">
+                            <AvatarImage
+                              src={msg.avatarUrl}
+                              speaker={msg.speaker}
+                              color={emoteColor}
+                            />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          {msg.speaker &&
+                            !msg.contentText.startsWith(msg.speaker) && (
+                              <span className="mr-1.5 not-italic font-bold">
+                                {msg.speaker}
+                              </span>
+                            )}
+                          <span
+                            className="log-html-content inline"
+                            dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
+                          />
+                        </div>
                       </div>
                     );
                   }
@@ -902,9 +937,7 @@ export function LogViewer({
                           {!sameSpeaker ? msg.speaker : ""}
                         </span>
                         <div
-                          className={`log-html-content text-zinc-800 dark:text-zinc-200 ${fontSizeClass} ${
-                            msg.msgType === "emote" ? "italic text-zinc-600 dark:text-zinc-400" : ""
-                          }`}
+                          className={`log-html-content text-zinc-800 dark:text-zinc-200 ${fontSizeClass}`}
                           dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
                         />
                       </div>
@@ -999,11 +1032,9 @@ export function LogViewer({
 
                         <div
                           className={`log-html-content text-zinc-800 dark:text-zinc-200 ${fontSizeClass} ${
-                            msg.msgType === "emote"
-                              ? "italic text-zinc-600 dark:text-zinc-400"
-                              : msg.msgType === "roll"
-                                ? "mt-1 rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/80 dark:bg-zinc-900/70 px-3.5 py-2.5"
-                                : ""
+                            msg.msgType === "roll"
+                              ? "mt-1 rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/80 dark:bg-zinc-900/70 px-3.5 py-2.5"
+                              : ""
                           }`}
                           dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
                         />

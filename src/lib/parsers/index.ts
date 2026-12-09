@@ -180,7 +180,8 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
     const sourceMsgId = $el.attr("data-message-id") || null;
 
     const $header = $el.find("header.message-header").first();
-    const avatarUrl = $header.find("img.message-portrait").first().attr("src")?.trim() || null;
+    const avatarUrl =
+      $el.find("img.message-portrait").first().attr("src")?.trim() || null;
 
     const $sender = $header.find(".message-sender").first().clone();
     const userName = $sender.find(".message-user").first().text().trim() || null;
