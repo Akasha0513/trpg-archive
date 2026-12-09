@@ -83,6 +83,197 @@ function scrambleElementText(el: Element): void {
   }
 }
 
+interface ParsedDiceCard {
+  flavor: string | null;
+  total: string;
+  formula: string;
+  dice: { value: string; discarded?: boolean; max?: boolean; min?: boolean }[];
+  banner?: { text: string; kind: "crit" | "fumble" | "normal" } | null;
+}
+
+function stripTags(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractDiceCard(html: string): ParsedDiceCard | null {
+  // 1. Roll20 rollresult
+  if (html.includes("rolled") && html.includes("formula")) {
+    const totalMatch = /<div[^>]*class="[^"]*\brolled\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(
+      html
+    );
+    const formulaMatch =
+      /<div[^>]*class="[^"]*\bformula\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(html);
+    if (totalMatch && formulaMatch) {
+      const total = stripTags(totalMatch[1]);
+      const formula = stripTags(formulaMatch[1])
+        .replace(/^rolling\s+/i, "")
+        .replace(/([+-])/g, " $1 ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const dice: ParsedDiceCard["dice"] = [];
+      const dieRe = /<div[^>]*class="[^"]*\bdidroll\b[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
+      let m: RegExpExecArray | null;
+      while ((m = dieRe.exec(html))) {
+        const val = stripTags(m[1]);
+        if (val) dice.push({ value: val });
+      }
+      if (total) {
+        return { flavor: null, total, formula, dice, banner: null };
+      }
+    }
+  }
+
+  // 2. Foundry VTT dice-roll (single roll card)
+  const diceRollCount = (html.match(/class="[^"]*\bdice-total\b/gi) || []).length;
+  if (diceRollCount === 1) {
+    const totalMatch =
+      /<div[^>]*class="[^"]*\bdice-total\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(html);
+    if (totalMatch) {
+      const total = stripTags(totalMatch[1]);
+      const flavorMatch =
+        /<div[^>]*class="[^"]*\broll-flavor\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(html);
+      const flavor = flavorMatch ? stripTags(flavorMatch[1]) : null;
+
+      const partFormulas: string[] = [];
+      const pfRe =
+        /<span[^>]*class="[^"]*\bpart-formula\b[^"]*"[^>]*>([\s\S]*?)<\/span>/gi;
+      let pm: RegExpExecArray | null;
+      while ((pm = pfRe.exec(html))) {
+        const v = stripTags(pm[1]);
+        if (v) partFormulas.push(v);
+      }
+
+      // Build clean formula string
+      let formula = "";
+      const listMatch =
+        /<ol[^>]*class="[^"]*\bformula-list\b[^"]*"[^>]*>([\s\S]*?)<\/ol>/i.exec(html);
+      if (listMatch) {
+        const tokens: string[] = [];
+        let dieIdx = 0;
+        const liRe = /<li[^>]*class="([^"]*)"[^>]*>([\s\S]*?)<\/li>/gi;
+        let lm: RegExpExecArray | null;
+        while ((lm = liRe.exec(listMatch[1]))) {
+          const cls = lm[1];
+          const txt = stripTags(lm[2]);
+          if (cls.includes("die") && partFormulas[dieIdx]) {
+            tokens.push(partFormulas[dieIdx++]);
+          } else if (txt) {
+            tokens.push(txt);
+          }
+        }
+        formula = tokens.join(" ");
+      } else {
+        const rawFormulaMatch =
+          /<div[^>]*class="[^"]*\bdice-formula\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(
+            html
+          );
+        formula = rawFormulaMatch ? stripTags(rawFormulaMatch[1]) : partFormulas.join(" + ");
+      }
+
+      const dice: ParsedDiceCard["dice"] = [];
+      const rollRe = /<li[^>]*class="([^"]*\broll\b[^"]*)"[^>]*>([\s\S]*?)<\/li>/gi;
+      let rm: RegExpExecArray | null;
+      while ((rm = rollRe.exec(html))) {
+        const cls = rm[1];
+        const val = stripTags(rm[2]);
+        if (val) {
+          dice.push({
+            value: val,
+            discarded: cls.includes("discarded"),
+            max: cls.includes("max"),
+            min: cls.includes("min"),
+          });
+        }
+      }
+
+      const bannerMatch =
+        /<div[^>]*class="([^"]*\broll-result-banner\b[^"]*)"[^>]*>([\s\S]*?)<\/div>/i.exec(
+          html
+        );
+      const banner = bannerMatch
+        ? {
+            text: stripTags(bannerMatch[2]),
+            kind: (bannerMatch[1].includes("crit")
+              ? "crit"
+              : bannerMatch[1].includes("fumble")
+                ? "fumble"
+                : "normal") as "crit" | "fumble" | "normal",
+          }
+        : null;
+
+      if (total) {
+        return { flavor, total, formula, dice, banner };
+      }
+    }
+  }
+
+  return null;
+}
+
+function DiceRollCard({ data }: { data: ParsedDiceCard }) {
+  return (
+    <div className="mt-1 space-y-1.5">
+      {data.flavor && (
+        <div className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+          {data.flavor}
+        </div>
+      )}
+      <div className="inline-flex items-center gap-3 rounded-lg border border-stone-200 dark:border-zinc-700/80 bg-stone-50/90 dark:bg-[#1a1d27] px-3 py-2 shadow-sm">
+        <div className="flex min-w-[2.75rem] h-11 items-center justify-center rounded-md bg-stone-200/80 dark:bg-zinc-800 px-2 font-mono text-xl font-bold text-zinc-900 dark:text-white">
+          {data.total}
+        </div>
+        <div className="flex flex-col gap-1 min-w-0">
+          {data.formula && (
+            <div className="font-mono text-xs text-zinc-600 dark:text-zinc-300">
+              {data.formula}
+            </div>
+          )}
+          {data.dice.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              {data.dice.map((d, idx) => (
+                <span
+                  key={idx}
+                  className={`inline-flex min-w-[1.45rem] h-5 items-center justify-center rounded px-1 font-mono text-[11px] font-bold ${
+                    d.discarded
+                      ? "bg-stone-200/60 dark:bg-zinc-800/60 text-zinc-400 line-through opacity-50"
+                      : d.max
+                        ? "bg-amber-500/25 text-amber-800 dark:text-amber-300"
+                        : d.min
+                          ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                          : "bg-stone-200/90 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200"
+                  }`}
+                >
+                  {d.value}
+                </span>
+              ))}
+              {data.banner && (
+                <span
+                  className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                    data.banner.kind === "crit"
+                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                      : data.banner.kind === "fumble"
+                        ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                        : "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                  }`}
+                >
+                  {data.banner.text}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const SPEAKER_PALETTE = [
   "#818cf8",
   "#f472b6",
@@ -1079,14 +1270,18 @@ export function LogViewer({
                           </span>
                         </div>
 
-                        <div
-                          className={`log-html-content text-zinc-800 dark:text-zinc-200 ${fontSizeClass} ${
-                            msg.msgType === "roll"
-                              ? "mt-1 inline-block max-w-full rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/90 dark:bg-zinc-900/75 px-3 py-2"
-                              : ""
-                          }`}
-                          dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
-                        />
+                        {msg.msgType === "roll" && extractDiceCard(msg.contentHtml) ? (
+                          <DiceRollCard data={extractDiceCard(msg.contentHtml)!} />
+                        ) : (
+                          <div
+                            className={`log-html-content text-zinc-800 dark:text-zinc-200 ${fontSizeClass} ${
+                              msg.msgType === "roll"
+                                ? "mt-1 inline-block max-w-full rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/90 dark:bg-zinc-900/75 px-3 py-2"
+                                : ""
+                            }`}
+                            dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
+                          />
+                        )}
                       </div>
                     </article>
                   );
