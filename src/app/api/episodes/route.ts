@@ -90,9 +90,13 @@ export async function POST(request: Request) {
   // 이미지 경로 치환 후 speakers 메타데이터 재계산
   const refreshedMeta = extractMetadataFromMessages(parsed.messages);
 
-  const fileBaseName = path.basename(file.name, ext).trim();
+  const fileBaseName = path
+    .basename(file.name, ext)
+    .replace(/\s*\[[^\]]*(?:로그|메인|main|all|잡담)[^\]]*\]\s*/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   const titleInput = String(formData.get("title") || "").trim();
-  const title = titleInput || parsed.detectedTitle || fileBaseName || "새 세션 로그";
+  const title = titleInput || fileBaseName || parsed.detectedTitle || "새 세션 로그";
   const subtitle = String(formData.get("subtitle") || "").trim() || null;
   const playedAt = String(formData.get("playedAt") || "").trim() || null;
   const orderRaw = String(formData.get("episodeOrder") || "").trim();

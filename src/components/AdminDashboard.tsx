@@ -297,7 +297,10 @@ export function AdminDashboard({
   const [uploadCampaignId, setUploadCampaignId] = useState<string>(
     initialCampaignId || initialCampaigns[0]?.id || ""
   );
-  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [uploadItems, setUploadItems] = useState<{ file: File; title: string }[]>([]);
+  const [uploadTitleMode, setUploadTitleMode] = useState<
+    "campaign_ep" | "ep_only" | "clean_filename"
+  >("campaign_ep");
   const [uploadFormat, setUploadFormat] = useState<"" | LogSourceFormat>("");
   const [uploadVisibility, setUploadVisibility] = useState<EpisodeVisibility>("inherit");
   const [uploadAllowed, setUploadAllowed] = useState<AccessEntry[]>([]);
@@ -312,29 +315,88 @@ export function AdminDashboard({
     }[]
   >([]);
 
+  const selectedUploadCampaign = useMemo(
+    () => initialCampaigns.find((c) => c.id === uploadCampaignId) || null,
+    [initialCampaigns, uploadCampaignId]
+  );
+
+  function computeEpisodeTitle(
+    filename: string,
+    index: number,
+    campaignTitle: string,
+    mode: "campaign_ep" | "ep_only" | "clean_filename"
+  ): string {
+    const cleaned = filename
+      .replace(/\.html?$/i, "")
+      .replace(/\s*\[[^\]]*(?:로그|메인|main|all|잡담)[^\]]*\]\s*/gi, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+
+    if (mode === "clean_filename") {
+      return cleaned || `${campaignTitle} ${index + 1}화`;
+    }
+
+    // If filename has explicit "N일차, 부제목" pattern, keep it clean with campaign title prefix or as-is
+    const dayMatch = /^(\d+\s*일차.*)$/.exec(cleaned);
+    if (dayMatch) {
+      return mode === "campaign_ep" && campaignTitle
+        ? `${campaignTitle} - ${dayMatch[1]}`
+        : dayMatch[1];
+    }
+
+    // Extract trailing or embedded episode number (e.g. "게헨나의 긴긴밤12", "동아리전 대축제!7")
+    const numMatch = /(\d+)\s*(?:화|회|부)?$/.exec(cleaned) || /(\d+)/.exec(cleaned);
+    const epNum = numMatch ? Number(numMatch[1]) : index + 1;
+
+    if (mode === "ep_only") {
+      return `${epNum}화`;
+    }
+    return campaignTitle ? `${campaignTitle} ${epNum}화` : `${epNum}화`;
+  }
+
+  function applyTitleModeToItems(
+    items: { file: File; title: string }[],
+    campaignTitle: string,
+    mode: "campaign_ep" | "ep_only" | "clean_filename"
+  ) {
+    return items.map((item, idx) => ({
+      file: item.file,
+      title: computeEpisodeTitle(item.file.name, idx, campaignTitle, mode),
+    }));
+  }
+
   useEffect(() => {
     if (!uploadCampaignId && initialCampaigns[0]?.id) {
       setUploadCampaignId(initialCampaigns[0].id);
     }
   }, [initialCampaigns, uploadCampaignId]);
 
+  // Re-compute suggested titles whenever campaign or naming mode changes
+  useEffect(() => {
+    if (uploadItems.length === 0) return;
+    const cmpTitle = selectedUploadCampaign?.title || "";
+    setUploadItems((prev) => applyTitleModeToItems(prev, cmpTitle, uploadTitleMode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploadCampaignId, uploadTitleMode]);
+
   async function handleUploadAll(e: React.FormEvent) {
     e.preventDefault();
-    if (!uploadCampaignId || uploadFiles.length === 0) return;
+    if (!uploadCampaignId || uploadItems.length === 0) return;
 
     setUploading(true);
-    const initialStatus = uploadFiles.map((f) => ({
-      filename: f.name,
+    const initialStatus = uploadItems.map((item) => ({
+      filename: `${item.title} (${item.file.name})`,
       status: "pending" as const,
       detail: "파싱 및 이미지 로컬 저장 중...",
     }));
     setUploadLogs(initialStatus);
 
-    for (let i = 0; i < uploadFiles.length; i++) {
-      const file = uploadFiles[i];
+    for (let i = 0; i < uploadItems.length; i++) {
+      const { file, title } = uploadItems[i];
       const fd = new FormData();
       fd.append("campaignId", uploadCampaignId);
       fd.append("file", file);
+      if (title.trim()) fd.append("title", title.trim());
       fd.append("cacheImages", String(cacheImages));
       fd.append("visibility", uploadVisibility);
       if (uploadFormat) fd.append("format", uploadFormat);
@@ -389,7 +451,7 @@ export function AdminDashboard({
     }
 
     setUploading(false);
-    setUploadFiles([]);
+    setUploadItems([]);
     router.refresh();
   }
 
@@ -1073,7 +1135,26 @@ export function AdminDashboard({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  에피소드 제목 자동 규칙
+                </label>
+                <select
+                  value={uploadTitleMode}
+                  onChange={(e) =>
+                    setUploadTitleMode(
+                      e.target.value as "campaign_ep" | "ep_only" | "clean_filename"
+                    )
+                  }
+                  className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                >
+                  <option value="campaign_ep">캠페인 제목 + 회차 (권장)</option>
+                  <option value="ep_only">회차만 (1화, 2화…)</option>
+                  <option value="clean_filename">파일명 정리 ([로그만] 제거)</option>
+                </select>
+              </div>
+
               <div>
                 <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                   에피소드 공개 범위
@@ -1102,7 +1183,7 @@ export function AdminDashboard({
                     className="h-4 w-4 rounded border-zinc-400 text-indigo-600 focus:ring-indigo-500"
                   />
                   <span>
-                    외부 이미지(아바타·첨부) NAS 로컬에 영구 저장
+                    외부 이미지 NAS 로컬에 영구 저장
                   </span>
                 </label>
               </div>
@@ -1131,28 +1212,52 @@ export function AdminDashboard({
                   accept=".html,.htm,text/html"
                   className="hidden"
                   onChange={(e) => {
-                    const files = Array.from(e.target.files || []).filter((f) =>
-                      /\.html?$/i.test(f.name)
+                    const files = Array.from(e.target.files || [])
+                      .filter((f) => /\.html?$/i.test(f.name))
+                      .sort((a, b) =>
+                        a.name.localeCompare(b.name, "ko", { numeric: true })
+                      );
+                    const cmpTitle = selectedUploadCampaign?.title || "";
+                    setUploadItems(
+                      files.map((file, idx) => ({
+                        file,
+                        title: computeEpisodeTitle(
+                          file.name,
+                          idx,
+                          cmpTitle,
+                          uploadTitleMode
+                        ),
+                      }))
                     );
-                    setUploadFiles(files);
                   }}
                 />
               </label>
 
-              {uploadFiles.length > 0 && (
+              {uploadItems.length > 0 && (
                 <div className="mt-3 space-y-1.5">
                   <div className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                    선택된 파일 ({uploadFiles.length}개):
+                    등록될 에피소드 제목 미리보기 ({uploadItems.length}개 · 직접 수정 가능):
                   </div>
-                  <div className="max-h-44 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
-                    {uploadFiles.map((f, idx) => (
+                  <div className="max-h-60 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
+                    {uploadItems.map((item, idx) => (
                       <div
-                        key={`${f.name}-${idx}`}
-                        className="flex items-center justify-between px-3 py-1.5"
+                        key={`${item.file.name}-${idx}`}
+                        className="flex flex-col sm:flex-row sm:items-center gap-1.5 px-3 py-2"
                       >
-                        <span className="truncate">{f.name}</span>
-                        <span className="text-zinc-400 shrink-0 ml-2">
-                          {(f.size / 1024 / 1024).toFixed(2)} MB
+                        <input
+                          type="text"
+                          value={item.title}
+                          onChange={(e) =>
+                            setUploadItems((prev) =>
+                              prev.map((it, i) =>
+                                i === idx ? { ...it, title: e.target.value } : it
+                              )
+                            )
+                          }
+                          className="flex-1 rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1 text-xs font-medium"
+                        />
+                        <span className="text-[11px] text-zinc-400 truncate sm:max-w-[220px]">
+                          {item.file.name} ({(item.file.size / 1024 / 1024).toFixed(2)} MB)
                         </span>
                       </div>
                     ))}
@@ -1163,11 +1268,11 @@ export function AdminDashboard({
 
             <button
               type="submit"
-              disabled={uploading || !uploadCampaignId || uploadFiles.length === 0}
+              disabled={uploading || !uploadCampaignId || uploadItems.length === 0}
               className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
             >
               {uploading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {uploading ? "업로드 및 이미지 저장 중..." : `${uploadFiles.length || 0}개 파일 업로드 시작`}
+              {uploading ? "업로드 및 이미지 저장 중..." : `${uploadItems.length || 0}개 파일 업로드 시작`}
             </button>
           </form>
 
