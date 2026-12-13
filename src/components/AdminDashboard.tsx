@@ -474,12 +474,14 @@ export function AdminDashboard({
 
   // Episode edit state
   const [epTitle, setEpTitle] = useState("");
+  const [epSlug, setEpSlug] = useState("");
   const [epSubtitle, setEpSubtitle] = useState("");
   const [epOrder, setEpOrder] = useState(0);
   const [epPlayedAt, setEpPlayedAt] = useState("");
   const [epVis, setEpVis] = useState<EpisodeVisibility>("inherit");
   const [epAllowed, setEpAllowed] = useState<AccessEntry[]>([]);
   const [epSaving, setEpSaving] = useState(false);
+  const [syncingSlugs, setSyncingSlugs] = useState(false);
 
   // Speaker avatar fixer state
   const [speakerUrlInputs, setSpeakerUrlInputs] = useState<Record<string, string>>({});
@@ -573,6 +575,7 @@ export function AdminDashboard({
   useEffect(() => {
     if (!selectedEpisode) return;
     setEpTitle(selectedEpisode.title);
+    setEpSlug(selectedEpisode.slug);
     setEpSubtitle(selectedEpisode.subtitle || "");
     setEpOrder(selectedEpisode.episodeOrder);
     setEpPlayedAt(selectedEpisode.playedAt || "");
@@ -648,6 +651,7 @@ export function AdminDashboard({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title: epTitle,
+            slug: epSlug.trim() || undefined,
             subtitle: epSubtitle || null,
             episodeOrder: epOrder,
             playedAt: epPlayedAt || null,
@@ -665,6 +669,36 @@ export function AdminDashboard({
       }
     } finally {
       setEpSaving(false);
+    }
+  }
+
+  async function handleSyncCampaignSlugs() {
+    if (!selectedCampaignId) return;
+    if (
+      !confirm(
+        "이 캠페인의 모든 에피소드 웹 주소(URL)와 원본 파일명을 현재 제목 기준으로 일괄 정리할까요?"
+      )
+    ) {
+      return;
+    }
+    setSyncingSlugs(true);
+    try {
+      const res = await fetch(
+        `/api/campaigns/${encodeURIComponent(selectedCampaignId)}/sync-slugs`,
+        { method: "POST" }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        showToast(
+          "ok",
+          `URL·파일명 정리 완료! (에피소드 ${data.updatedCount}건 갱신, 원본 파일 ${data.renamedFiles}개 이름 변경)`
+        );
+        router.refresh();
+      } else {
+        showToast("err", data.error || "정리 실패");
+      }
+    } finally {
+      setSyncingSlugs(false);
     }
   }
 
@@ -1345,6 +1379,18 @@ export function AdminDashboard({
                 </option>
               ))}
             </select>
+
+            {selectedCampaignId && (
+              <button
+                type="button"
+                disabled={syncingSlugs}
+                onClick={handleSyncCampaignSlugs}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50"
+              >
+                {syncingSlugs && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                제목에 맞춰 URL·파일명 일괄 정리
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1485,15 +1531,28 @@ export function AdminDashboard({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-zinc-500 mb-1">
-                            부제목 / 메모
+                            웹 주소 (URL slug)
                           </label>
                           <input
                             type="text"
-                            value={epSubtitle}
-                            onChange={(e) => setEpSubtitle(e.target.value)}
-                            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                            value={epSlug}
+                            onChange={(e) => setEpSlug(e.target.value)}
+                            placeholder="예: 0일차-프롤로그"
+                            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm font-mono"
                           />
                         </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-zinc-500 mb-1">
+                          부제목 / 메모
+                        </label>
+                        <input
+                          type="text"
+                          value={epSubtitle}
+                          onChange={(e) => setEpSubtitle(e.target.value)}
+                          className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm"
+                        />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

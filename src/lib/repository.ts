@@ -29,6 +29,13 @@ export function makeId(prefix = ""): string {
   return prefix ? `${prefix}_${rand}` : rand;
 }
 
+export function makeRawFilename(campaignSlug: string, episodeSlug: string): string {
+  const safe = `${campaignSlug}__${episodeSlug}`
+    .replace(/[<>:"/\\|?*\x00-\x1f]+/g, "_")
+    .slice(0, 140);
+  return `${safe || makeId("ep")}.html`;
+}
+
 export function slugify(input: string, fallback = "item"): string {
   const normalized = input
     .normalize("NFKC")
@@ -554,7 +561,8 @@ export function createEpisodeWithMessages(input: {
 
   let rawFilePath: string | null = null;
   if (input.rawHtml) {
-    const filename = `${id}.html`;
+    const cmp = getCampaignById(input.campaignId);
+    const filename = makeRawFilename(cmp?.slug || input.campaignId, slug);
     fs.writeFileSync(path.join(getRawDir(), filename), input.rawHtml, "utf8");
     rawFilePath = filename;
   }
@@ -651,6 +659,26 @@ export function updateEpisode(
       ? ensureUniqueEpisodeSlug(current.campaignId, slugify(input.slug, "episode"), id)
       : current.slug;
 
+  const rawRow = db
+    .prepare("SELECT raw_file_path FROM episodes WHERE id = ?")
+    .get(id) as { raw_file_path: string | null } | undefined;
+  let nextRawFilePath = rawRow?.raw_file_path ?? null;
+
+  if (nextSlug !== current.slug && nextRawFilePath) {
+    const cmp = getCampaignById(current.campaignId);
+    const candidateName = makeRawFilename(cmp?.slug || current.campaignId, nextSlug);
+    const oldPath = path.join(getRawDir(), path.basename(nextRawFilePath));
+    const newPath = path.join(getRawDir(), candidateName);
+    try {
+      if (fs.existsSync(oldPath) && oldPath !== newPath) {
+        fs.renameSync(oldPath, newPath);
+      }
+      nextRawFilePath = candidateName;
+    } catch {
+      // keep existing path if rename fails
+    }
+  }
+
   withTransaction(db, () => {
     db.prepare(
       `UPDATE episodes SET
@@ -660,6 +688,7 @@ export function updateEpisode(
         episode_order = ?,
         played_at = ?,
         visibility = ?,
+        raw_file_path = ?,
         updated_at = ?
       WHERE id = ?`
     ).run(
@@ -669,6 +698,7 @@ export function updateEpisode(
       input.episodeOrder !== undefined ? input.episodeOrder : current.episodeOrder,
       input.playedAt !== undefined ? input.playedAt?.trim() || null : current.playedAt,
       input.visibility !== undefined ? input.visibility : current.visibility,
+      nextRawFilePath,
       now,
       id
     );
@@ -691,6 +721,93 @@ export function updateEpisode(
   });
 
   return getEpisodeById(id);
+}
+
+export function syncCampaignEpisodeSlugsAndFiles(campaignId: string): {
+  campaignSlug: string;
+  updatedCount: number;
+  renamedFiles: number;
+} {
+  const db = getDb();
+  const cmp = getCampaignById(campaignId);
+  if (!cmp) {
+    throw new Error("캠페인을 찾을 수 없습니다.");
+  }
+
+  const now = new Date().toISOString();
+  const nextCampaignSlug = ensureUniqueCampaignSlug(
+    slugify(cmp.title, "campaign"),
+    cmp.id
+  );
+
+  const epRows = db
+    .prepare(
+      "SELECT id, title, slug, raw_file_path FROM episodes WHERE campaign_id = ? ORDER BY episode_order ASC, created_at ASC"
+    )
+    .all(campaignId) as {
+    id: string;
+    title: string;
+    slug: string;
+    raw_file_path: string | null;
+  }[];
+
+  let updatedCount = 0;
+  let renamedFiles = 0;
+  const usedSlugs = new Set<string>();
+
+  withTransaction(db, () => {
+    if (nextCampaignSlug !== cmp.slug) {
+      db.prepare("UPDATE campaigns SET slug = ?, updated_at = ? WHERE id = ?").run(
+        nextCampaignSlug,
+        now,
+        cmp.id
+      );
+    }
+
+    // Temporarily move slugs to unique placeholders so swaps never collide
+    for (const ep of epRows) {
+      db.prepare("UPDATE episodes SET slug = ? WHERE id = ?").run(
+        `__tmp_${ep.id}`,
+        ep.id
+      );
+    }
+
+    for (const ep of epRows) {
+      const base = slugify(ep.title, "episode");
+      let candidate = base;
+      let n = 2;
+      while (usedSlugs.has(candidate)) {
+        candidate = `${base}-${n++}`;
+      }
+      usedSlugs.add(candidate);
+
+      let nextRawPath = ep.raw_file_path;
+      if (ep.raw_file_path) {
+        const targetName = makeRawFilename(nextCampaignSlug, candidate);
+        const oldPath = path.join(getRawDir(), path.basename(ep.raw_file_path));
+        const newPath = path.join(getRawDir(), targetName);
+        try {
+          if (fs.existsSync(oldPath) && oldPath !== newPath) {
+            fs.renameSync(oldPath, newPath);
+            renamedFiles++;
+          }
+          nextRawPath = targetName;
+        } catch {
+          // keep old filename if rename fails
+        }
+      }
+
+      db.prepare(
+        "UPDATE episodes SET slug = ?, raw_file_path = ?, updated_at = ? WHERE id = ?"
+      ).run(candidate, nextRawPath, now, ep.id);
+
+      if (candidate !== ep.slug || nextRawPath !== ep.raw_file_path) {
+        updatedCount++;
+      }
+    }
+  });
+
+  return { campaignSlug: nextCampaignSlug, updatedCount, renamedFiles };
 }
 
 export function deleteEpisode(id: string): boolean {
