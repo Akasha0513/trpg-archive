@@ -481,6 +481,7 @@ export function AdminDashboard({
   const [epVis, setEpVis] = useState<EpisodeVisibility>("inherit");
   const [epAllowed, setEpAllowed] = useState<AccessEntry[]>([]);
   const [epSaving, setEpSaving] = useState(false);
+  const [epReparsing, setEpReparsing] = useState(false);
   const [syncingSlugs, setSyncingSlugs] = useState(false);
 
   // Speaker avatar fixer state
@@ -669,6 +670,36 @@ export function AdminDashboard({
       }
     } finally {
       setEpSaving(false);
+    }
+  }
+
+  async function handleReparseEpisode() {
+    if (!selectedEpisode) return;
+    if (
+      !confirm(
+        `"${selectedEpisode.title}" 에피소드를 저장된 원본 HTML로 다시 파싱할까요? (제목·일자·공개 범위는 유지됩니다)`
+      )
+    ) {
+      return;
+    }
+    setEpReparsing(true);
+    try {
+      const res = await fetch(
+        `/api/episodes/${encodeURIComponent(selectedEpisode.id)}/reparse`,
+        { method: "POST" }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        showToast(
+          "ok",
+          `재파싱 완료! (총 ${Number(data.messageCount).toLocaleString()}줄)`
+        );
+        router.refresh();
+      } else {
+        showToast("err", data.error || "재파싱 실패");
+      }
+    } finally {
+      setEpReparsing(false);
     }
   }
 
@@ -1607,14 +1638,25 @@ export function AdminDashboard({
                         />
                       )}
 
-                      <button
-                        type="submit"
-                        disabled={epSaving}
-                        className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
-                      >
-                        {epSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-                        에피소드 저장
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={epSaving}
+                          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                        >
+                          {epSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                          에피소드 저장
+                        </button>
+                        <button
+                          type="button"
+                          disabled={epReparsing}
+                          onClick={handleReparseEpisode}
+                          className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
+                        >
+                          {epReparsing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          원본 HTML 재파싱
+                        </button>
+                      </div>
                     </form>
                   )}
 

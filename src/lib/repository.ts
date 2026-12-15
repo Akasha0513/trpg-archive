@@ -810,6 +810,82 @@ export function syncCampaignEpisodeSlugsAndFiles(campaignId: string): {
   return { campaignSlug: nextCampaignSlug, updatedCount, renamedFiles };
 }
 
+export function getEpisodeRawHtml(episodeId: string): string | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT raw_file_path FROM episodes WHERE id = ?")
+    .get(episodeId) as { raw_file_path: string | null } | undefined;
+  if (!row?.raw_file_path) return null;
+  const fullPath = path.join(getRawDir(), path.basename(row.raw_file_path));
+  if (!fs.existsSync(fullPath)) return null;
+  return fs.readFileSync(fullPath, "utf8");
+}
+
+export function replaceEpisodeMessages(input: {
+  episodeId: string;
+  sourceFormat: LogSourceFormat;
+  messages: ParsedMessage[];
+  channels: string[];
+  speakers: SpeakerSummary[];
+  bookmarks: BookmarkItem[];
+}): EpisodeRecord | null {
+  const db = getDb();
+  const current = getEpisodeById(input.episodeId);
+  if (!current) return null;
+
+  const now = new Date().toISOString();
+
+  withTransaction(db, () => {
+    db.prepare("DELETE FROM messages WHERE episode_id = ?").run(input.episodeId);
+
+    const msgStmt = db.prepare(
+      `INSERT INTO messages (
+        episode_id, seq, source_msg_id, msg_type, channel, speaker,
+        user_name, speaker_color, avatar_url, timestamp, content_html, content_text
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+
+    for (let i = 0; i < input.messages.length; i++) {
+      const m = input.messages[i];
+      msgStmt.run(
+        input.episodeId,
+        i,
+        m.sourceMsgId,
+        m.msgType,
+        m.channel || "main",
+        m.speaker || "",
+        m.userName,
+        m.speakerColor,
+        m.avatarUrl,
+        m.timestamp,
+        m.contentHtml,
+        m.contentText
+      );
+    }
+
+    db.prepare(
+      `UPDATE episodes SET
+        source_format = ?,
+        message_count = ?,
+        channels_json = ?,
+        speakers_json = ?,
+        bookmarks_json = ?,
+        updated_at = ?
+      WHERE id = ?`
+    ).run(
+      input.sourceFormat,
+      input.messages.length,
+      JSON.stringify(input.channels),
+      JSON.stringify(input.speakers),
+      JSON.stringify(input.bookmarks),
+      now,
+      input.episodeId
+    );
+  });
+
+  return getEpisodeById(input.episodeId);
+}
+
 export function deleteEpisode(id: string): boolean {
   const db = getDb();
   const row = db

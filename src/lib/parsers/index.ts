@@ -201,6 +201,7 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
       null;
 
     const $content = $el.find(".message-content").first();
+    const isTurn = /\bturn\b/.test(className);
     const isFeatureCall =
       className.includes("grail-feature-call-message") ||
       $content.find(".grail-feature-call").length > 0;
@@ -211,12 +212,37 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
       $content.find("img.gfc-portrait").remove();
     }
 
-    const rawContent = $content.html() || "";
-    const contentHtml = sanitizeLogHtml(rawContent);
-    const contentText = htmlToPlainText(contentHtml);
+    const flavorText = normalizeSpeakerName(
+      $header.find(".flavor-text").first().text()
+    );
 
-    if (!contentText && !contentHtml.includes("<img")) {
-      return;
+    const rawContent = $content.html() || "";
+    let contentHtml = sanitizeLogHtml(rawContent);
+    let contentText = htmlToPlainText(contentHtml);
+    let finalSpeaker = speaker;
+
+    // FVTT turn notices (e.g. "『낙원의 명명자』의 턴") store their label in .message-sender with empty .message-content
+    if (isTurn && !contentText) {
+      const turnLabel = speaker || flavorText;
+      if (!turnLabel) return;
+      const escaped = turnLabel
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      contentHtml = `<div class="fvtt-turn-banner">${escaped}</div>`;
+      contentText = turnLabel;
+      finalSpeaker = "";
+    } else if (!contentText && !contentHtml.includes("<img")) {
+      if (flavorText) {
+        const escaped = flavorText
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        contentHtml = escaped;
+        contentText = flavorText;
+      } else {
+        return;
+      }
     }
 
     let msgType: MessageType = "general";
@@ -228,7 +254,7 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
       msgType = "emote";
     } else if (
       className.includes("grail-round-notice-message") ||
-      /\bturn\b/.test(className)
+      isTurn
     ) {
       msgType = "system";
     } else if (
@@ -244,7 +270,7 @@ function parseFoundry(html: string): Omit<ParseResult, "channels" | "speakers" |
       sourceMsgId,
       msgType,
       channel,
-      speaker,
+      speaker: finalSpeaker,
       userName,
       speakerColor: null,
       avatarUrl,

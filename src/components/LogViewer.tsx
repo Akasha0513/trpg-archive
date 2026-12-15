@@ -1197,8 +1197,32 @@ export function LogViewer({
                     );
                   }
 
-                  // 2. System message
+                  // 2. System message (including FVTT turn banners)
                   if (msg.msgType === "system") {
+                    const isTurnBanner = msg.contentHtml.includes("fvtt-turn-banner");
+                    if (isTurnBanner) {
+                      return (
+                        <div
+                          key={msg.id}
+                          id={`msg-seq-${msg.seq}`}
+                          className={`my-3 relative flex items-center justify-center min-h-[2.5rem] rounded-lg border border-stone-200/90 dark:border-zinc-800 bg-stone-100/80 dark:bg-zinc-900/85 px-12 py-1.5 text-center text-sm font-semibold text-zinc-800 dark:text-zinc-100 overflow-hidden ${highlightRing}`}
+                        >
+                          {viewMode === "chat" && msg.avatarUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={msg.avatarUrl}
+                              alt=""
+                              loading="lazy"
+                              className="absolute left-0 top-0 h-full w-10 object-cover"
+                            />
+                          )}
+                          <div
+                            className="log-html-content"
+                            dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
+                          />
+                        </div>
+                      );
+                    }
                     return (
                       <div
                         key={msg.id}
